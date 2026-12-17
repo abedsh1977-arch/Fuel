@@ -492,8 +492,8 @@
 
                     <div class="flex flex-wrap items-center gap-4 mb-3 px-2 py-2 bg-slate-50 rounded-xl border border-slate-200 text-xs">
                         <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
-                            <input type="checkbox" id="optShowBenfSummary" onchange="renderCurrentReportView()" class="w-4 h-4 accent-blue-600 rounded">
-                            <span>إظهار ملخص حسب الجهة المستفيدة</span>
+                            <input type="checkbox" id="optShowBenfSummary" checked onchange="renderCurrentReportView()" class="w-4 h-4 accent-blue-600 rounded">
+                            <span>إظهار التجميعية حسب الجهة (أولاً)</span>
                         </label>
                         <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
                             <input type="checkbox" id="optShowNotesCol" onchange="renderCurrentReportView()" class="w-4 h-4 accent-blue-600 rounded">
@@ -525,7 +525,7 @@
 
                     <div class="mb-6">
                         <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
-                            <h3 class="font-bold text-sm text-gray-700 avoid-break">تفاصيل الحركات</h3>
+                            <h3 class="font-bold text-sm text-gray-700 avoid-break">تفاصيل الحركات <span class="text-xs font-semibold text-blue-700">(الأحدث أولاً)</span></h3>
                             <div id="paginationBarTop" class="flex items-center gap-2 text-xs no-print">
                                 <span id="paginationInfo" class="text-slate-500 font-semibold"></span>
                                 <select id="pageSizeSelect" onchange="onPageSizeChange()" class="border border-slate-300 rounded-lg px-2 py-1 text-xs bg-slate-50 font-semibold">
@@ -559,24 +559,8 @@
                         </div>
                     </div>
 
-                    <div class="mb-6 avoid-break">
-                        <h3 class="font-bold text-sm mb-2 text-blue-800">إجمالي الكمية وعدد الشاحنات حسب الصنف</h3>
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-xs text-center border-collapse border border-gray-300">
-                                <thead>
-                                    <tr class="bg-gray-100 text-gray-800 font-bold">
-                                        <th class="border border-gray-300 p-2 w-1/3">الصنف</th>
-                                        <th class="border border-gray-300 p-2 w-1/3">إجمالي الشاحنات</th>
-                                        <th class="border border-gray-300 p-2 w-1/3">إجمالي الكمية</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="summaryTableBody"></tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <div id="benfSummarySection" class="mb-6 avoid-break hidden">
-                        <h3 class="font-bold text-sm mb-2 text-emerald-800">إجمالي الكمية وعدد الشاحنات حسب الجهة المستفيدة والصنف</h3>
+                    <div id="benfSummarySection" class="mb-6 avoid-break">
+                        <h3 class="font-bold text-sm mb-2 text-emerald-800">1. تجميع الكميات وعدد الشاحنات حسب الجهة المستفيدة</h3>
                         <div class="overflow-x-auto">
                             <table class="w-full text-xs text-center border-collapse border border-gray-300">
                                 <thead>
@@ -589,6 +573,22 @@
                                     </tr>
                                 </thead>
                                 <tbody id="benfSummaryTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="grandTotalSection" class="mb-6 avoid-break">
+                        <h3 class="font-bold text-sm mb-2 text-blue-900">2. الإجمالي الكلي حسب النوع (الصنف)</h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs text-center border-collapse border border-gray-300">
+                                <thead>
+                                    <tr class="bg-blue-50 text-blue-900 font-bold">
+                                        <th class="border border-gray-300 p-2 w-1/3">الصنف</th>
+                                        <th class="border border-gray-300 p-2 w-1/3">إجمالي الشاحنات</th>
+                                        <th class="border border-gray-300 p-2 w-1/3">إجمالي الكمية</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="summaryTableBody"></tbody>
                             </table>
                         </div>
                     </div>
@@ -2737,11 +2737,14 @@
                 return passDate && passType && passBenf && passSearch;
             });
 
+            // ترتيب تنازلي (الأحدث أولاً) لتظهر الكميات الأخيرة في الصفحة الظاهرة والقديمة في الصفحات التالية
             return filtered.sort((a, b) => {
-                const sA = Number(a.serialNo) || 0;
-                const sB = Number(b.serialNo) || 0;
-                if (sA !== sB) return sA - sB;
-                return toEnglishDigits(String(a.date || '')).localeCompare(toEnglishDigits(String(b.date || '')));
+                const dA = toEnglishDigits(String(a.date || ''));
+                const dB = toEnglishDigits(String(b.date || ''));
+                if (dA !== dB) return dB.localeCompare(dA);
+                const sA = Number(toEnglishDigits(a.serialNo)) || 0;
+                const sB = Number(toEnglishDigits(b.serialNo)) || 0;
+                return sB - sA;
             });
         }
 
@@ -2823,7 +2826,7 @@
                 const endIdx = Math.min(startIdx + reportPageSize, totalRows);
                 pageRows = filteredData.slice(startIdx, endIdx);
 
-                if (pagInfo) pagInfo.textContent = `عرض ${formatNumber(startIdx + 1)} - ${formatNumber(endIdx)} من ${formatNumber(totalRows)}`;
+                if (pagInfo) pagInfo.textContent = `الأحدث أولاً • عرض ${formatNumber(startIdx + 1)} - ${formatNumber(endIdx)} من ${formatNumber(totalRows)}`;
                 if (pagControls) {
                     pagControls.classList.remove('hidden');
                     document.getElementById('pageNumberBadge').textContent = `صفحة ${formatNumber(currentReportPage)} من ${formatNumber(totalPages)}`;
@@ -2831,7 +2834,7 @@
                     document.getElementById('btnNextPage').disabled = currentReportPage >= totalPages;
                 }
             } else {
-                if (pagInfo) pagInfo.textContent = totalRows > 0 ? `عرض الكل (${formatNumber(totalRows)})` : '';
+                if (pagInfo) pagInfo.textContent = totalRows > 0 ? `الأحدث أولاً • عرض الكل (${formatNumber(totalRows)})` : '';
                 if (pagControls) pagControls.classList.add('hidden');
             }
 
@@ -2903,23 +2906,39 @@
             const benfBody = document.getElementById('benfSummaryTableBody');
             if (showBenfSummary) {
                 const benfRows = computeBeneficiarySummaries(filteredData);
-                benfBody.innerHTML = benfRows.length > 0
-                    ? benfRows.map(r => {
+                if (benfRows.length > 0) {
+                    let prevBenf = null;
+                    let groupIdx = -1;
+                    benfBody.innerHTML = benfRows.map(r => {
+                        const isNewGroup = r.beneficiary !== prevBenf;
+                        if (isNewGroup) {
+                            groupIdx++;
+                            prevBenf = r.beneficiary;
+                        }
                         const unit = getExpectedUnitForType(r.type);
+                        const bgCls = groupIdx % 2 === 1 ? 'bg-emerald-50/50' : 'bg-white';
+                        const topBorderCls = (isNewGroup && groupIdx > 0) ? 'border-t-2 border-t-slate-400' : '';
                         return `
-                            <tr>
-                                <td class="border border-gray-300 p-2 font-bold">${escapeEnHtml(r.beneficiary)}</td>
+                            <tr class="${bgCls} ${topBorderCls}">
+                                <td class="border border-gray-300 p-2 font-bold text-slate-800">${escapeEnHtml(r.beneficiary)}</td>
                                 <td class="border border-gray-300 p-2">${escapeEnHtml(r.type)}</td>
                                 <td class="border border-gray-300 p-2"><span class="en-num">${formatNumber(r.count)}</span></td>
                                 <td class="border border-gray-300 p-2 font-semibold"><span class="en-num">${formatNumber(r.trucks)}</span>&nbsp;شاحنة</td>
                                 <td class="border border-gray-300 p-2 font-bold text-emerald-700"><span class="en-num">${formatNumber(r.qty)}</span>&nbsp;<span class="text-gray-500 text-xs">${unit}</span></td>
                             </tr>
                         `;
-                    }).join('')
-                    : `<tr><td colspan="5" class="border border-gray-300 p-2 text-gray-500">لا توجد بيانات</td></tr>`;
+                    }).join('');
+                } else {
+                    benfBody.innerHTML = `<tr><td colspan="5" class="border border-gray-300 p-2 text-gray-500">لا توجد بيانات</td></tr>`;
+                }
                 benfSection.classList.remove('hidden');
             } else {
                 benfSection.classList.add('hidden');
+            }
+
+            const gtTitle = document.querySelector('#grandTotalSection h3');
+            if (gtTitle) {
+                gtTitle.textContent = showBenfSummary ? '2. الإجمالي الكلي حسب النوع (الصنف)' : 'الإجمالي الكلي حسب النوع (الصنف)';
             }
 
             updateExportFooter();
@@ -3043,9 +3062,16 @@
                 alignment: { horizontal: "center", vertical: "center" }
             };
 
+            const groupTopBorderStyle = {
+                top: { style: "medium", color: { rgb: "64748B" } },
+                bottom: { style: "thin", color: { rgb: "94A3B8" } },
+                left: { style: "thin", color: { rgb: "94A3B8" } },
+                right: { style: "thin", color: { rgb: "94A3B8" } }
+            };
+
             const summaryHeaderStyle = {
-                font: { name: "Arial", sz: 11, bold: true, color: { rgb: "1F2937" } },
-                fill: { fgColor: { rgb: "F3F4F6" } },
+                font: { name: "Arial", sz: 11, bold: true, color: { rgb: "1E3A8A" } },
+                fill: { fgColor: { rgb: "EFF6FF" } },
                 border: borderStyle,
                 alignment: { horizontal: "center", vertical: "center" }
             };
@@ -3069,6 +3095,8 @@
                 alignment: { horizontal: "center", vertical: "center" }
             };
 
+            const benfGroupMeta = {};
+
             function padRow(arr) {
                 const copy = arr.slice();
                 while (copy.length <= lastColIdx) copy.push("");
@@ -3082,7 +3110,7 @@
                 padRow(["تقرير كمية المحروقات"]),
                 padRow([filterSummary ? `${periodText}  |  ${filterSummary}` : periodText]),
                 padRow([]),
-                padRow(["تفاصيل الحركات"]),
+                padRow(["تفاصيل الحركات (الأحدث أولاً)"]),
                 headerCols
             ];
 
@@ -3112,9 +3140,40 @@
                 qtyUnitByRow[`${rIdx}:5`] = unit;
             });
 
+            // 1. أولاً: جدول التجميعية حسب الجهة المستفيدة والصنف
+            let benfTitleRowIndex = -1, benfHeaderRowIndex = -1, benfStartRow = -1, benfEndRow = -1;
+            if (showBenfSummary) {
+                wsData.push(padRow([]));
+                benfTitleRowIndex = wsData.length;
+                wsData.push(padRow(["1. تجميع الكميات وعدد الشاحنات حسب الجهة المستفيدة"]));
+                benfHeaderRowIndex = wsData.length;
+                wsData.push(padRow(["الجهة المستفيدة", "الصنف", "عدد الحركات", "إجمالي الشاحنات", "إجمالي الكمية"]));
+
+                const benfSummaries = computeBeneficiarySummaries(activeData);
+                benfStartRow = wsData.length;
+                let prevBenf = null;
+                let grpIdx = -1;
+                benfSummaries.forEach(bs => {
+                    const isNewGroup = bs.beneficiary !== prevBenf;
+                    if (isNewGroup) {
+                        grpIdx++;
+                        prevBenf = bs.beneficiary;
+                    }
+                    const rIdx = wsData.length;
+                    const unit = getExpectedUnitForType(bs.type);
+                    wsData.push(padRow([toEnglishDigits(bs.beneficiary), toEnglishDigits(bs.type), bs.count, bs.trucks, bs.qty]));
+                    integerRows.add(`${rIdx}:2`);
+                    trucksRows.add(`${rIdx}:3`);
+                    qtyUnitByRow[`${rIdx}:4`] = unit;
+                    benfGroupMeta[rIdx] = { tinted: grpIdx % 2 === 1, topBorder: isNewGroup && grpIdx > 0 };
+                });
+                benfEndRow = wsData.length - 1;
+            }
+
+            // 2. ثانياً: جدول الإجمالي الكلي حسب النوع (الصنف)
             wsData.push(padRow([]));
             const summaryTitleRowIndex = wsData.length;
-            wsData.push(padRow(["إجمالي الكمية وعدد الشاحنات حسب الصنف"]));
+            wsData.push(padRow([showBenfSummary ? "2. الإجمالي الكلي حسب النوع (الصنف)" : "الإجمالي الكلي حسب النوع (الصنف)"]));
             const summaryHeaderRowIndex = wsData.length;
             wsData.push(padRow(["الصنف", "إجمالي الشاحنات", "إجمالي الكمية"]));
 
@@ -3134,27 +3193,6 @@
                 qtyUnitByRow[`${rIdx}:2`] = displayUnit;
             }
             const summaryEndRow = wsData.length - 1;
-
-            let benfTitleRowIndex = -1, benfHeaderRowIndex = -1, benfStartRow = -1, benfEndRow = -1;
-            if (showBenfSummary) {
-                wsData.push(padRow([]));
-                benfTitleRowIndex = wsData.length;
-                wsData.push(padRow(["إجمالي الكمية وعدد الشاحنات حسب الجهة المستفيدة والصنف"]));
-                benfHeaderRowIndex = wsData.length;
-                wsData.push(padRow(["الجهة المستفيدة", "الصنف", "عدد الحركات", "إجمالي الشاحنات", "إجمالي الكمية"]));
-
-                const benfSummaries = computeBeneficiarySummaries(activeData);
-                benfStartRow = wsData.length;
-                benfSummaries.forEach(bs => {
-                    const rIdx = wsData.length;
-                    const unit = getExpectedUnitForType(bs.type);
-                    wsData.push(padRow([toEnglishDigits(bs.beneficiary), toEnglishDigits(bs.type), bs.count, bs.trucks, bs.qty]));
-                    integerRows.add(`${rIdx}:2`);
-                    trucksRows.add(`${rIdx}:3`);
-                    qtyUnitByRow[`${rIdx}:4`] = unit;
-                });
-                benfEndRow = wsData.length - 1;
-            }
 
             wsData.push(padRow([]));
             const footerRowIndex = wsData.length;
@@ -3192,14 +3230,38 @@
                     else if (R === 4) baseStyle = tableHeaderStyle;
                     else if (R > 4 && R < 5 + activeData.length) {
                         baseStyle = (C === 0 || C === 5) ? boldCellStyle : cellStyle;
+                    } else if (showBenfSummary && R === benfHeaderRowIndex && C <= 4) {
+                        baseStyle = benfHeaderStyle;
+                    } else if (showBenfSummary && R >= benfStartRow && R <= benfEndRow && C <= 4) {
+                        const meta = benfGroupMeta[R] || { tinted: false, topBorder: false };
+                        const rowBorder = meta.topBorder ? groupTopBorderStyle : borderStyle;
+                        const rowFill = meta.tinted ? { fgColor: { rgb: "F0FDF4" } } : undefined;
+                        if (C === 0) {
+                            baseStyle = {
+                                font: { name: "Arial", sz: 10, bold: true, color: { rgb: "1E293B" } },
+                                border: rowBorder,
+                                alignment: { horizontal: "center", vertical: "center" },
+                                ...(rowFill ? { fill: rowFill } : {})
+                            };
+                        } else if (C === 4) {
+                            baseStyle = {
+                                font: { name: "Arial", sz: 10, bold: true, color: { rgb: "047857" } },
+                                border: rowBorder,
+                                alignment: { horizontal: "center", vertical: "center" },
+                                ...(rowFill ? { fill: rowFill } : {})
+                            };
+                        } else {
+                            baseStyle = {
+                                font: { name: "Arial", sz: 10 },
+                                border: rowBorder,
+                                alignment: { horizontal: "center", vertical: "center" },
+                                ...(rowFill ? { fill: rowFill } : {})
+                            };
+                        }
                     } else if (R === summaryHeaderRowIndex && C <= 2) {
                         baseStyle = summaryHeaderStyle;
                     } else if (R >= summaryStartRow && R <= summaryEndRow && C <= 2) {
                         baseStyle = (C === 0 || C === 2) ? boldCellStyle : cellStyle;
-                    } else if (showBenfSummary && R === benfHeaderRowIndex && C <= 4) {
-                        baseStyle = benfHeaderStyle;
-                    } else if (showBenfSummary && R >= benfStartRow && R <= benfEndRow && C <= 4) {
-                        baseStyle = (C === 0 || C === 4) ? boldCellStyle : cellStyle;
                     } else if (R === footerRowIndex) {
                         baseStyle = { font: { name: "Arial", sz: 9, bold: true, color: { rgb: "4B5563" } }, alignment: { horizontal: "right", vertical: "center" } };
                     }
@@ -3307,7 +3369,7 @@
                     <p style="font-size:13px; color:#374151; font-weight:600; margin:0;">${escapeEnHtml(periodText)}</p>
                     ${filterSummaryText ? `<p style="font-size:11px; color:#1d4ed8; font-weight:600; margin:4px 0 0 0;">${escapeEnHtml(filterSummaryText)}</p>` : ''}
                 </div>
-                <h3 style="font-weight:700; font-size:13px; color:#374151; margin:0 0 8px 0; text-align:right;">تفاصيل الحركات</h3>
+                <h3 style="font-weight:700; font-size:13px; color:#374151; margin:0 0 8px 0; text-align:right;">تفاصيل الحركات <span style="font-size:11px; color:#1d4ed8; font-weight:600;">(الأحدث أولاً)</span></h3>
             `;
 
             const theadHtml = showNotesCol ? `
@@ -3367,29 +3429,43 @@
             let benfSummaryHtml = '';
             if (showBenfSummary) {
                 const benfSummaries = computeBeneficiarySummaries(filteredData);
-                const benfRowsHtml = benfSummaries.length > 0 ? benfSummaries.map(r => {
-                    const unit = getExpectedUnitForType(r.type);
-                    return `
-                        <tr>
-                            <td style="border:1px solid #cbd5e1; padding:6px 8px; font-weight:700; text-align:center;">${escapeEnHtml(r.beneficiary)}</td>
-                            <td style="border:1px solid #cbd5e1; padding:6px 8px; text-align:center;">${escapeEnHtml(r.type)}</td>
-                            <td style="border:1px solid #cbd5e1; padding:6px 8px; text-align:center;"><span dir="ltr">${formatNumber(r.count)}</span></td>
-                            <td style="border:1px solid #cbd5e1; padding:6px 8px; font-weight:600; text-align:center;"><span dir="ltr">${formatNumber(r.trucks)}</span>&nbsp;شاحنة</td>
-                            <td style="border:1px solid #cbd5e1; padding:6px 8px; font-weight:700; color:#047857; text-align:center;"><span dir="ltr">${formatNumber(r.qty)}</span>&nbsp;<span style="color:#64748b; font-size:11px;">${unit}</span></td>
-                        </tr>
-                    `;
-                }).join('') : `<tr><td colspan="5" style="border:1px solid #cbd5e1; padding:8px; color:#64748b; text-align:center;">لا توجد بيانات</td></tr>`;
+                let benfRowsHtml = '';
+                if (benfSummaries.length > 0) {
+                    let prevBenf = null;
+                    let grpIdx = -1;
+                    benfRowsHtml = benfSummaries.map(r => {
+                        const isNewGroup = r.beneficiary !== prevBenf;
+                        if (isNewGroup) {
+                            grpIdx++;
+                            prevBenf = r.beneficiary;
+                        }
+                        const unit = getExpectedUnitForType(r.type);
+                        const bgStyle = grpIdx % 2 === 1 ? 'background-color:#f0fdf4;' : 'background-color:#ffffff;';
+                        const topBorder = (isNewGroup && grpIdx > 0) ? 'border-top:2px solid #94a3b8;' : 'border-top:1px solid #cbd5e1;';
+                        return `
+                            <tr style="${bgStyle}">
+                                <td style="border:1px solid #cbd5e1; ${topBorder} padding:6px 8px; font-weight:700; color:#1e293b; text-align:center;">${escapeEnHtml(r.beneficiary)}</td>
+                                <td style="border:1px solid #cbd5e1; ${topBorder} padding:6px 8px; text-align:center;">${escapeEnHtml(r.type)}</td>
+                                <td style="border:1px solid #cbd5e1; ${topBorder} padding:6px 8px; text-align:center;"><span dir="ltr">${formatNumber(r.count)}</span></td>
+                                <td style="border:1px solid #cbd5e1; ${topBorder} padding:6px 8px; font-weight:600; text-align:center;"><span dir="ltr">${formatNumber(r.trucks)}</span>&nbsp;شاحنة</td>
+                                <td style="border:1px solid #cbd5e1; ${topBorder} padding:6px 8px; font-weight:700; color:#047857; text-align:center;"><span dir="ltr">${formatNumber(r.qty)}</span>&nbsp;<span style="color:#64748b; font-size:11px;">${unit}</span></td>
+                            </tr>
+                        `;
+                    }).join('');
+                } else {
+                    benfRowsHtml = `<tr><td colspan="5" style="border:1px solid #cbd5e1; padding:8px; color:#64748b; text-align:center;">لا توجد بيانات</td></tr>`;
+                }
 
                 benfSummaryHtml = `
                     <div style="margin-top:16px; direction:rtl;">
-                        <h3 style="font-weight:700; font-size:13px; color:#065f46; margin:0 0 8px 0; text-align:right;">إجمالي الكمية وعدد الشاحنات حسب الجهة المستفيدة والصنف</h3>
+                        <h3 style="font-weight:700; font-size:13px; color:#065f46; margin:0 0 8px 0; text-align:right;">1. تجميع الكميات وعدد الشاحنات حسب الجهة المستفيدة</h3>
                         <table style="width:100%; font-size:11px; text-align:center; border-collapse:collapse; border:1px solid #cbd5e1; direction:rtl;">
                             <thead>
                                 <tr style="background-color:#ecfdf5; color:#065f46; font-weight:700;">
                                     <th style="border:1px solid #cbd5e1; padding:6px 8px; text-align:center;">الجهة المستفيدة</th>
                                     <th style="border:1px solid #cbd5e1; padding:6px 8px; text-align:center;">الصنف</th>
-                                    <th style="border:1px solid #cbd5e1; padding:6px 8px; text-align:center;">الحركات</th>
-                                    <th style="border:1px solid #cbd5e1; padding:6px 8px; text-align:center;">الشاحنات</th>
+                                    <th style="border:1px solid #cbd5e1; padding:6px 8px; text-align:center;">عدد الحركات</th>
+                                    <th style="border:1px solid #cbd5e1; padding:6px 8px; text-align:center;">إجمالي الشاحنات</th>
                                     <th style="border:1px solid #cbd5e1; padding:6px 8px; text-align:center;">إجمالي الكمية</th>
                                 </tr>
                             </thead>
@@ -3399,12 +3475,12 @@
                 `;
             }
 
-            const summaryAndFooterHtml = `
+            const grandTotalHtml = `
                 <div style="margin-top:16px; direction:rtl;">
-                    <h3 style="font-weight:700; font-size:13px; color:#1e40af; margin:0 0 8px 0; text-align:right;">إجمالي الكمية وعدد الشاحنات حسب الصنف</h3>
+                    <h3 style="font-weight:700; font-size:13px; color:#1e3a8a; margin:0 0 8px 0; text-align:right;">${showBenfSummary ? '2. الإجمالي الكلي حسب النوع (الصنف)' : 'الإجمالي الكلي حسب النوع (الصنف)'}</h3>
                     <table style="width:100%; font-size:12px; text-align:center; border-collapse:collapse; border:1px solid #cbd5e1; direction:rtl;">
                         <thead>
-                            <tr style="background-color:#f1f5f9; color:#1f2937; font-weight:700;">
+                            <tr style="background-color:#eff6ff; color:#1e3a8a; font-weight:700;">
                                 <th style="border:1px solid #cbd5e1; padding:7px 8px; width:33.3%; text-align:center;">الصنف</th>
                                 <th style="border:1px solid #cbd5e1; padding:7px 8px; width:33.3%; text-align:center;">إجمالي الشاحنات</th>
                                 <th style="border:1px solid #cbd5e1; padding:7px 8px; width:33.3%; text-align:center;">إجمالي الكمية</th>
@@ -3413,7 +3489,9 @@
                         <tbody>${summaryRowsHtml}</tbody>
                     </table>
                 </div>
-                ${benfSummaryHtml}
+            `;
+
+            const footerBlockHtml = `
                 <div style="margin-top:16px; border-top:1px solid #cbd5e1; padding-top:10px; font-size:11px; color:#475569; display:flex; justify-content:space-between; align-items:center; direction:rtl;">
                     <span style="font-weight:700;">${escapeEnHtml(footerUserText)}</span>
                     <span style="font-weight:700;">${escapeEnHtml(footerTimeText)}</span>
@@ -3429,18 +3507,23 @@
                     ${theadHtml}
                     <tbody id="m-rows">${rowHtmlList.join('')}</tbody>
                 </table>
-                <div id="m-summary">${summaryAndFooterHtml}</div>
+                <div id="m-benf">${benfSummaryHtml}</div>
+                <div id="m-grand">${grandTotalHtml}</div>
+                <div id="m-footer">${footerBlockHtml}</div>
             `;
             document.body.appendChild(measureBox);
 
             const maxContentHeightPx = 960;
             const headerHeight = measureBox.querySelector('#m-header').offsetHeight || 115;
             const theadHeight = measureBox.querySelector('thead').offsetHeight || 36;
-            const summaryHeight = measureBox.querySelector('#m-summary').offsetHeight || 190;
+            const benfHeight = showBenfSummary ? (measureBox.querySelector('#m-benf').offsetHeight || 200) : 0;
+            const grandHeight = measureBox.querySelector('#m-grand').offsetHeight || 140;
+            const footerHeight = measureBox.querySelector('#m-footer').offsetHeight || 40;
             const measuredRows = Array.from(measureBox.querySelectorAll('#m-rows tr')).map(tr => tr.offsetHeight || 33);
 
             document.body.removeChild(measureBox);
 
+            const totalSummaryHeight = benfHeight + grandHeight + footerHeight + 20;
             const pages = [];
             let currentRows = [];
             let currentHeight = headerHeight + theadHeight;
@@ -3448,7 +3531,7 @@
             for (let i = 0; i < rowHtmlList.length; i++) {
                 const rH = measuredRows[i];
                 if (currentRows.length > 0 && (currentHeight + rH > maxContentHeightPx)) {
-                    pages.push({ isFirst: pages.length === 0, rows: currentRows, includeSummary: false });
+                    pages.push({ isFirst: pages.length === 0, rows: currentRows, includeBenf: false, includeGrand: false, includeFooter: false });
                     currentRows = [rowHtmlList[i]];
                     currentHeight = theadHeight + rH;
                 } else {
@@ -3458,15 +3541,19 @@
             }
 
             if (pages.length === 0 && currentRows.length === 0) {
-                pages.push({ isFirst: true, rows: [], includeSummary: true });
+                pages.push({ isFirst: true, rows: [], includeBenf: showBenfSummary, includeGrand: true, includeFooter: true });
+            } else if ((currentHeight + totalSummaryHeight) <= maxContentHeightPx) {
+                pages.push({ isFirst: pages.length === 0, rows: currentRows, includeBenf: showBenfSummary, includeGrand: true, includeFooter: true });
+            } else if (totalSummaryHeight <= maxContentHeightPx) {
+                pages.push({ isFirst: pages.length === 0, rows: currentRows, includeBenf: false, includeGrand: false, includeFooter: false });
+                pages.push({ isFirst: false, rows: [], includeBenf: showBenfSummary, includeGrand: true, includeFooter: true });
             } else {
-                const fitsSummary = (currentHeight + summaryHeight + 20) <= maxContentHeightPx;
-                if (fitsSummary) {
-                    pages.push({ isFirst: pages.length === 0, rows: currentRows, includeSummary: true });
-                } else {
-                    pages.push({ isFirst: pages.length === 0, rows: currentRows, includeSummary: false });
-                    pages.push({ isFirst: false, rows: [], includeSummary: true });
+                // إذا كان عدد الجهات كبيراً جداً، نفصل جدولي التجميع بأمان على صفحتين حتى لا يُقص أي سطر
+                pages.push({ isFirst: pages.length === 0, rows: currentRows, includeBenf: false, includeGrand: false, includeFooter: false });
+                if (showBenfSummary) {
+                    pages.push({ isFirst: false, rows: [], includeBenf: true, includeGrand: false, includeFooter: false });
                 }
+                pages.push({ isFirst: false, rows: [], includeBenf: false, includeGrand: true, includeFooter: true });
             }
 
             const totalPages = pages.length;
@@ -3483,8 +3570,14 @@
                         </table>
                     `;
                 }
-                if (p.includeSummary) {
-                    innerHtml += summaryAndFooterHtml;
+                if (p.includeBenf) {
+                    innerHtml += benfSummaryHtml;
+                }
+                if (p.includeGrand) {
+                    innerHtml += grandTotalHtml;
+                }
+                if (p.includeFooter) {
+                    innerHtml += footerBlockHtml;
                 }
 
                 return `
