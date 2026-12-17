@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fuel-app-pwa-v2';
+const CACHE_NAME = 'fuel-app-pwa-v3';
 const CORE_ASSETS = [
     './',
     './index.html',
@@ -28,7 +28,6 @@ self.addEventListener('fetch', (event) => {
 
     const url = new URL(req.url);
 
-    // لا تتدخل أبداً في طلبات Firebase أو Google Auth
     if (
         url.hostname.includes('firebaseio.com') ||
         url.hostname.includes('firebasedatabase.app') ||
@@ -39,7 +38,6 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // استراتيجية Network-First لملفات الموقع لضمان وصول التحديثات فوراً مع دعم العمل عند ضعف الإنترنت
     if (url.origin === self.location.origin) {
         event.respondWith(
             fetch(req)

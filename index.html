@@ -12,17 +12,16 @@
     <link rel="apple-touch-icon" href="./icon-192.png">
     <title>تطبيق إدارة المحروقات</title>
 
-    <!-- تحميل الخط العربي بشكل متوازٍ بدون إبطاء العرض -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
 
     <script src="https://cdn.tailwindcss.com"></script>
 
-    <!-- ملاحظة: مكتبات Excel و PDF تُحمّل تلقائياً عند الطلب فقط (Lazy Loading) لتسريع فتح التطبيق -->
+    <!-- ملاحظة: مكتبات Excel و PDF تُحمّل تلقائياً عند الطلب فقط (Lazy Loading) -->
 
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import {
             getDatabase,
             ref,
@@ -30,10 +29,21 @@
             get,
             child,
             update,
+            remove,
             onValue,
             runTransaction
         } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import {
+            getAuth,
+            signInAnonymously,
+            signInWithEmailAndPassword,
+            createUserWithEmailAndPassword,
+            signOut,
+            onAuthStateChanged,
+            EmailAuthProvider,
+            reauthenticateWithCredential,
+            updatePassword
+        } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyAb6ftQGEVhO51Bykyc2jvGzNse9NQzJD8",
@@ -50,6 +60,13 @@
         const db = getDatabase(app);
         const auth = getAuth(app);
 
+        // تطبيق ثانوي معزول لإنشاء المستخدمين الجدد أو ترحيل الحسابات دون تسجيل خروج المدير الحالي
+        function getSecondaryAuth() {
+            const existing = getApps().find(a => a.name === 'FuelUserManager');
+            const secApp = existing || initializeApp(firebaseConfig, 'FuelUserManager');
+            return getAuth(secApp);
+        }
+
         window.fbDb = db;
         window.fbAuth = auth;
         window.fbRef = ref;
@@ -57,38 +74,65 @@
         window.fbGet = get;
         window.fbChild = child;
         window.fbUpdate = update;
+        window.fbRemove = remove;
         window.fbOnValue = onValue;
         window.fbRunTransaction = runTransaction;
 
-        let authPromise = null;
-        window.ensureFirebaseAuth = async function() {
-            if (auth.currentUser) return auth.currentUser;
-            if (!authPromise) {
-                authPromise = signInAnonymously(auth)
-                    .then((cred) => cred.user)
-                    .catch((err) => {
-                        authPromise = null;
-                        throw err;
-                    });
+        window.fbSignInEmail = (email, pass) => signInWithEmailAndPassword(auth, email, pass);
+        window.fbSignInAnon = () => signInAnonymously(auth);
+        window.fbSignOut = () => signOut(auth);
+
+        // إنشاء حساب Firebase Auth لمستخدم جديد بدون التأثير على جلسة المدير
+        window.fbAdminProvisionUser = async function(email, pass) {
+            const secAuth = getSecondaryAuth();
+            try {
+                const cred = await createUserWithEmailAndPassword(secAuth, email, pass);
+                const uid = cred.user.uid;
+                await signOut(secAuth);
+                return { uid, existed: false };
+            } catch (err) {
+                if (err && err.code === 'auth/email-already-in-use') {
+                    // إذا كان الحساب مُنشأً مسبقاً بنفس كلمة المرور، نحصل على الـ UID بأمان
+                    const cred = await signInWithEmailAndPassword(secAuth, email, pass);
+                    const uid = cred.user.uid;
+                    await signOut(secAuth);
+                    return { uid, existed: true };
+                }
+                throw err;
             }
-            return authPromise;
+        };
+
+        // التحقق التشفيري من كلمة مرور المستخدم الحالي عبر خوادم Firebase (بدون تخزين كلمة المرور محلياً)
+        window.fbReauthenticate = async function(currentPass) {
+            const user = auth.currentUser;
+            if (!user || !user.email) throw new Error('NO_EMAIL_SESSION');
+            const cred = EmailAuthProvider.credential(user.email, currentPass);
+            await reauthenticateWithCredential(user, cred);
+            return true;
+        };
+
+        window.fbChangeMyPassword = async function(currentPass, newPass) {
+            const user = auth.currentUser;
+            if (!user || !user.email) throw new Error('NO_EMAIL_SESSION');
+            const cred = EmailAuthProvider.credential(user.email, currentPass);
+            await reauthenticateWithCredential(user, cred);
+            await updatePassword(user, newPass);
+            return true;
+        };
+
+        // انتظار حالة الجلسة الأولية مرة واحدة عند فتح الصفحة
+        window.waitForInitialAuth = function() {
+            return new Promise((resolve) => {
+                const unsub = onAuthStateChanged(auth, (user) => {
+                    unsub();
+                    resolve(user);
+                });
+            });
         };
 
         async function startApp() {
-            try {
-                if (typeof window.setSyncStatus === 'function') {
-                    window.setSyncStatus('syncing', 'جاري الاتصال...');
-                }
-                await window.ensureFirebaseAuth();
-                if (typeof window.initCloudSystem === 'function') {
-                    await window.initCloudSystem();
-                }
-            } catch (error) {
-                console.error("Firebase Auth Error:", error);
-                if (typeof window.setSyncStatus === 'function') {
-                    window.setSyncStatus('error', 'فشل الاتصال');
-                }
-                alert("تعذر الاتصال السحابي: تأكد من تفعيل Anonymous في Firebase وفتح التطبيق عبر رابط الموقع (https) وليس كملف محلي.");
+            if (typeof window.initSecureApp === 'function') {
+                await window.initSecureApp();
             }
         }
 
@@ -221,6 +265,23 @@
         </div>
     </div>
 
+    <!-- نافذة تغيير كلمة المرور الخاصة بالمستخدم الحالي -->
+    <div id="changePassModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 border border-slate-100">
+            <h3 class="text-base font-bold text-slate-800 mb-1">🔑 تغيير كلمة المرور</h3>
+            <p class="text-xs text-slate-500 mb-4">يجب ألا تقل كلمة المرور الجديدة عن 6 أحرف أو أرقام</p>
+            <div class="space-y-3 mb-4">
+                <input type="password" id="cpCurrentPass" autocomplete="current-password" placeholder="كلمة المرور الحالية" class="w-full border border-slate-300 p-2.5 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                <input type="password" id="cpNewPass" autocomplete="new-password" placeholder="كلمة المرور الجديدة (6+ خانات)" class="w-full border border-slate-300 p-2.5 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                <input type="password" id="cpConfirmPass" autocomplete="new-password" placeholder="تأكيد كلمة المرور الجديدة" class="w-full border border-slate-300 p-2.5 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+            <div class="flex gap-2">
+                <button type="button" id="cpSaveBtn" onclick="submitChangeMyPassword()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm transition">حفظ كلمة المرور</button>
+                <button type="button" onclick="closeChangePassModal()" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 rounded-xl text-sm transition">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
     <!-- نافذة التنبيه الذكي قبل الحفظ -->
     <div id="smartWarnModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print">
         <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-amber-200">
@@ -246,14 +307,14 @@
                 <span id="syncDot" class="w-2.5 h-2.5 bg-amber-300 rounded-full shrink-0" title="حالة التزامن اللحظي"></span>
                 <div class="min-w-0">
                     <h1 class="text-base md:text-lg font-bold truncate">إدارة المحروقات (سحابي)</h1>
-                    <div id="syncStatusText" class="text-[10px] text-blue-100 leading-tight">جاري المزامنة...</div>
+                    <div id="syncStatusText" class="text-[10px] text-blue-100 leading-tight">جاري التحقق من الجلسة...</div>
                 </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-                <!-- زر تثبيت التطبيق PWA يظهر تلقائياً عند دعم المتصفح -->
                 <button type="button" id="pwaInstallBtn" onclick="installPwaApp()" class="hidden bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-sm transition">📲 تثبيت</button>
-                <div id="userInfo" class="hidden text-xs md:text-sm items-center gap-2" style="display: none;">
-                    <span id="userNameDisplay" class="bg-blue-800/60 px-3 py-1 rounded-full font-semibold max-w-[130px] md:max-w-xs truncate"></span>
+                <div id="userInfo" class="hidden text-xs md:text-sm items-center gap-1.5" style="display: none;">
+                    <span id="userNameDisplay" class="bg-blue-800/60 px-2.5 py-1 rounded-full font-semibold max-w-[115px] md:max-w-xs truncate"></span>
+                    <button type="button" id="btnOpenChangePass" onclick="openChangePassModal()" title="تغيير كلمة المرور" class="bg-blue-800/70 hover:bg-blue-900 px-2.5 py-1.5 rounded-lg text-xs font-bold transition">🔑</button>
                     <button type="button" onclick="logout()" class="bg-red-500 hover:bg-red-600 active:scale-95 transition px-3 py-1.5 rounded-lg font-bold shadow-sm">خروج</button>
                 </div>
             </div>
@@ -263,8 +324,9 @@
     <!-- شاشة تسجيل الدخول -->
     <div id="login-screen" class="max-w-sm mx-auto mt-14 px-4 no-print block">
         <div class="bg-white p-7 rounded-2xl shadow-xl border border-slate-100">
-            <div class="w-14 h-14 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4 font-bold text-2xl shadow-inner">⛽</div>
-            <h2 class="text-xl font-bold mb-6 text-center text-slate-800">تسجيل الدخول</h2>
+            <div class="w-14 h-14 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4 font-bold text-2xl shadow-inner">🔐</div>
+            <h2 class="text-xl font-bold mb-1 text-center text-slate-800">تسجيل الدخول الآمن</h2>
+            <p class="text-[11px] text-slate-500 text-center mb-6">الدخول محمي عبر مصادقة Firebase المشفّرة</p>
             <div class="mb-4">
                 <label class="block text-xs font-bold text-slate-600 mb-1.5">رقم الهوية (اسم المستخدم)</label>
                 <input type="text" id="loginId" autocomplete="username" onkeydown="if(event.key==='Enter') document.getElementById('loginPass').focus()" class="w-full border border-slate-300 p-3 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm">
@@ -279,6 +341,14 @@
 
     <!-- التطبيق الرئيسي -->
     <div id="main-app" class="hidden" style="display: none;">
+
+        <!-- شريط تنبيه يظهر للمدير فقط إذا كانت الجلسة لا تزال بوضع الترقية الانتقالي -->
+        <div id="legacyModeBanner" class="hidden bg-amber-100 border-b border-amber-300 px-4 py-2 text-xs text-amber-950 no-print">
+            <div class="max-w-4xl mx-auto flex flex-wrap justify-between items-center gap-2">
+                <span class="font-bold">⚠️ وضع الترقية الانتقالي نشط: أكمل ترحيل الحسابات في تبويب الإعدادات ثم انشر قواعد الأمان الجديدة لإغلاق الثغرة نهائياً.</span>
+                <button type="button" onclick="switchTab('settings-tab')" class="bg-amber-700 hover:bg-amber-800 text-white font-bold px-3 py-1 rounded-lg shrink-0">الانتقال لمعالج الترقية</button>
+            </div>
+        </div>
 
         <!-- قائمة التنقل -->
         <div class="bg-white shadow-sm sticky top-[58px] z-20 border-b border-slate-200 no-print">
@@ -332,10 +402,8 @@
                             <input type="number" id="trucksInput" oninput="updateLiveValidationHint()" placeholder="عدد الشاحنات" required min="1" class="w-full border border-slate-300 p-2.5 rounded-xl focus:ring-2 focus:ring-blue-500 bg-slate-50 text-sm">
                         </div>
 
-                        <!-- مؤشر فوري لمتوسط حمولة الشاحنة وفحص الوحدة -->
                         <div id="liveValidationHint" class="hidden mb-4 text-xs rounded-xl px-3.5 py-2.5 border font-semibold"></div>
 
-                        <!-- حقل ملاحظات / رقم إرسالية اختياري -->
                         <div class="mb-6">
                             <label class="block text-xs font-bold text-slate-600 mb-1.5">ملاحظات / رقم الإرسالية <span class="text-slate-400 font-normal">(اختياري)</span></label>
                             <input type="text" id="notesInput" maxlength="160" placeholder="مثال: رقم الإرسالية أو ملاحظة خاصة بالشحنة..." class="w-full border border-slate-300 p-2.5 rounded-xl focus:ring-2 focus:ring-blue-500 bg-slate-50 text-sm">
@@ -387,13 +455,11 @@
                         <span id="recordsCountBadge" class="text-xs font-bold bg-blue-50 text-blue-700 px-2.5 py-1 rounded-full">0 حركة</span>
                     </div>
 
-                    <!-- شريط البحث الفوري -->
                     <div class="mb-3">
                         <input type="search" id="reportSearchInput" oninput="onSearchInput()" placeholder="🔍 بحث سريع برقم المعاملة، الجهة، الصنف، التاريخ، أو الملاحظات..." class="w-full border border-slate-300 px-3.5 py-2.5 rounded-xl text-xs md:text-sm bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 mb-2.5">
-                        <!-- فلتر اختيار أكثر من جهة مستفيدة -->
                         <div class="relative">
                             <label class="block text-xs font-bold text-slate-600 mb-1">الجهة المستفيدة (متعدد)</label>
                             <button type="button" onclick="toggleBenfMultiSelect(event)" id="benfMultiSelectBtn" class="w-full border border-slate-300 p-2.5 rounded-xl text-xs bg-slate-50 text-right flex justify-between items-center font-semibold">
@@ -403,7 +469,6 @@
                             <div id="benfMultiSelectDropdown" class="hidden absolute z-40 w-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-56 overflow-y-auto p-2 text-xs"></div>
                         </div>
 
-                        <!-- فلتر اختيار أكثر من صنف -->
                         <div class="relative">
                             <label class="block text-xs font-bold text-slate-600 mb-1">نوع الوقود (متعدد)</label>
                             <button type="button" onclick="toggleMultiSelect(event)" id="multiSelectBtn" class="w-full border border-slate-300 p-2.5 rounded-xl text-xs bg-slate-50 text-right flex justify-between items-center font-semibold">
@@ -450,7 +515,7 @@
                     </div>
                 </div>
 
-                <!-- التقرير الرسمي المخصص للعرض والطباعة -->
+                <!-- التقرير الرسمي -->
                 <div id="printable-report" class="bg-white p-4 md:p-6 rounded-xl shadow-md mt-4 border border-gray-200">
                     <div class="text-center border-b-2 border-blue-600 pb-4 mb-4 avoid-break">
                         <h2 class="font-bold text-xl text-blue-900 mb-1.5">تقرير كمية المحروقات</h2>
@@ -510,7 +575,6 @@
                         </div>
                     </div>
 
-                    <!-- ملخص إضافي اختياري حسب الجهة المستفيدة -->
                     <div id="benfSummarySection" class="mb-6 avoid-break hidden">
                         <h3 class="font-bold text-sm mb-2 text-emerald-800">إجمالي الكمية وعدد الشاحنات حسب الجهة المستفيدة والصنف</h3>
                         <div class="overflow-x-auto">
@@ -561,12 +625,29 @@
             <!-- تبويب الإعدادات -->
             <div id="settings-tab" class="hidden no-print max-w-2xl mx-auto" style="display: none;">
 
+                <!-- معالج الترقية الآمنة للمرحلة الثالثة (يظهر تلقائياً عند وجود جدول appUsers القديم فقط) -->
+                <div id="migrationWizardCard" class="hidden bg-indigo-50 p-4 rounded-2xl shadow-md mb-4 border-2 border-indigo-300">
+                    <div class="flex items-start gap-2.5 mb-3">
+                        <span class="text-xl">🛡️</span>
+                        <div>
+                            <h2 class="text-sm md:text-base font-bold text-indigo-950">معالج الترقية الآمنة إلى Firebase Email/Password Auth</h2>
+                            <p class="text-[11px] text-indigo-800">ينقل جميع حساباتك إلى مصادقة Firebase المشفّرة دون تغيير كلمة مرور محمد عبد الله (802838904) ودون المساس بأي بيانات.</p>
+                        </div>
+                    </div>
+                    <div id="migrationUsersContainer" class="bg-white rounded-xl border border-indigo-200 p-3 mb-3 text-xs space-y-2"></div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" id="btnRunMigration" onclick="runSecurityMigration()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-2.5 px-4 rounded-xl shadow transition">1. ترحيل الحسابات الآن</button>
+                        <button type="button" id="btnPurgeLegacyUsers" onclick="purgeLegacyAppUsers()" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold py-2.5 px-4 rounded-xl shadow transition hidden">2. مسح كلمات المرور القديمة (appUsers)</button>
+                    </div>
+                    <div id="migrationLog" class="hidden mt-3 bg-slate-900 text-emerald-300 rounded-xl p-3 text-[11px] font-mono space-y-1 max-h-40 overflow-y-auto" dir="rtl"></div>
+                </div>
+
                 <!-- النسخ الاحتياطي والاستعادة الكاملة (JSON) -->
                 <div class="bg-blue-50 p-4 rounded-2xl shadow-sm mb-4 border border-blue-200">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h2 class="text-sm font-bold text-blue-950 mb-0.5">🛡️ النسخ الاحتياطي والاستعادة الكاملة (JSON)</h2>
-                            <p class="text-[11px] text-blue-800">احفظ نسخة كاملة من جميع بيانات السحابة على جهازك في أي وقت</p>
+                            <p class="text-[11px] text-blue-800">احفظ نسخة كاملة من بياناتك السحابية بدون كلمات مرور على جهازك في أي وقت</p>
                         </div>
                         <div class="flex gap-2 shrink-0">
                             <button type="button" onclick="exportJsonBackup()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-sm">تنزيل نسخة احتياطية</button>
@@ -576,7 +657,7 @@
                     </div>
                 </div>
 
-                <!-- أداة فحص جودة البيانات الحالية (للقراءة فقط) -->
+                <!-- أداة فحص جودة البيانات الحالية -->
                 <div class="bg-amber-50 p-4 rounded-2xl shadow-sm mb-4 border border-amber-200">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
@@ -588,7 +669,7 @@
                     <div id="dataQualityResults" class="hidden mt-3 pt-3 border-t border-amber-200 text-xs space-y-2"></div>
                 </div>
 
-                <!-- استيراد ملف Excel في الإعدادات مع منع التكرار -->
+                <!-- استيراد ملف Excel في الإعدادات -->
                 <div class="bg-emerald-50 p-4 rounded-2xl shadow-sm mb-4 border border-emerald-200 flex items-center justify-between gap-2">
                     <div>
                         <h2 class="text-sm font-bold text-emerald-950 mb-0.5">استيراد بيانات من ملف Excel</h2>
@@ -598,19 +679,23 @@
                     <button type="button" onclick="document.getElementById('excelFileImporter').click()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow shrink-0">رفع ملف Excel</button>
                 </div>
 
+                <!-- إدارة المستخدمين (Firebase Auth + صلاحيات الخادم) -->
                 <div class="bg-white p-4 rounded-2xl shadow-md mb-4 border-l-4 border-blue-600">
-                    <h2 class="text-base font-bold mb-3 border-b pb-2">إدارة المستخدمين (المدير فقط)</h2>
+                    <div class="flex justify-between items-center border-b pb-2 mb-3">
+                        <h2 class="text-base font-bold">إدارة المستخدمين والصلاحيات (المدير فقط)</h2>
+                        <span id="authModeBadge" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">مصادقة مشفّرة</span>
+                    </div>
                     <div class="grid grid-cols-2 gap-2 mb-3 text-xs md:text-sm">
                         <input type="text" id="newUserId" placeholder="رقم الهوية (اسم الدخول)" class="border p-2 rounded-lg">
                         <input type="text" id="newUserName" placeholder="الاسم الكامل" class="border p-2 rounded-lg">
-                        <input type="password" id="newUserPass" placeholder="كلمة المرور" class="border p-2 rounded-lg">
+                        <input type="password" id="newUserPass" placeholder="كلمة المرور (6+ خانات)" class="border p-2 rounded-lg">
                         <select id="newUserRole" class="border p-2 rounded-lg">
                             <option value="viewer">مستعرض (تقارير فقط)</option>
                             <option value="entry">مدخل بيانات</option>
                             <option value="admin">مدير نظام</option>
                         </select>
                     </div>
-                    <button type="button" onclick="addUser()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-xl mb-3 text-sm transition">إضافة مستخدم</button>
+                    <button type="button" id="addUserBtn" onclick="addUser()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl mb-3 text-sm transition">إضافة مستخدم آمن</button>
 
                     <div class="overflow-x-auto">
                         <table class="w-full text-xs text-center border-collapse border">
@@ -619,7 +704,8 @@
                                     <th class="border p-1.5">الهوية</th>
                                     <th class="border p-1.5">الاسم</th>
                                     <th class="border p-1.5">الصلاحية</th>
-                                    <th class="border p-1.5">حذف</th>
+                                    <th class="border p-1.5">الحالة</th>
+                                    <th class="border p-1.5">إجراء</th>
                                 </tr>
                             </thead>
                             <tbody id="usersListTable"></tbody>
@@ -651,6 +737,11 @@
 
     <script>
         let currentUser = null;
+        let isLegacySession = false;
+        let legacyPassInMemory = null; // يُستخدم فقط أثناء دقائق الترقية الانتقالية ولا يُحفظ في localStorage أبداً
+        let cachedUserProfiles = [];
+        let legacyUsersForMigration = [];
+
         let isSavingData = false;
         let toastTimer = null;
         let searchDebounceTimer = null;
@@ -658,13 +749,19 @@
         let reportPageSize = 50;
         let savedPageSizeBeforePrint = null;
         let activeTabId = 'input-tab';
-        let realtimeListenersAttached = false;
+        let realtimeUnsubscribes = [];
         let deferredPwaPrompt = null;
 
-        // خريطة تربط معرف كل معاملة (item.id) بمفتاحها الفعلي في Firebase RTDB (يدعم المفاتيح القديمة الرقمية 0..167 والجديدة txn_...)
         const fuelKeyById = new Map();
 
-        // --- تحويل وتوحيد جميع الأرقام إلى الأرقام الإنجليزية (0-9) في كامل التقارير والواجهة ---
+        // تحويل رقم الهوية إلى بريد داخلي ثابت لمصادقة Firebase Email/Password دون تغيير تجربة الدخول
+        function idToAuthEmail(userId) {
+            const clean = toEnglishDigits(String(userId || '').trim()).toLowerCase();
+            if (!clean) return '';
+            if (clean.includes('@')) return clean;
+            return `${clean}@fuelapp.local`;
+        }
+
         function toEnglishDigits(input) {
             return String(input ?? '')
                 .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
@@ -713,12 +810,11 @@
                 .replace(/'/g, '&#39;');
         }
 
-        // تنسيق النص مع ضمان الأرقام الإنجليزية مع حماية XSS
         function escapeEnHtml(str) {
             return escapeHtml(toEnglishDigits(str));
         }
 
-        // --- تسجيل Service Worker ودعم تثبيت PWA ---
+        // --- PWA Service Worker ---
         if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('./sw.js').catch((err) => {
@@ -744,15 +840,13 @@
         async function installPwaApp() {
             if (!deferredPwaPrompt) return;
             deferredPwaPrompt.prompt();
-            try {
-                await deferredPwaPrompt.userChoice;
-            } catch (_) {}
+            try { await deferredPwaPrompt.userChoice; } catch (_) {}
             deferredPwaPrompt = null;
             const btn = document.getElementById('pwaInstallBtn');
             if (btn) btn.classList.add('hidden');
         }
 
-        // --- محمّل كسول للمكتبات الثقيلة (Lazy Loading) ---
+        // --- محمّل كسول للمكتبات الثقيلة ---
         const scriptLoadCache = {};
         function loadScriptOnce(src, checkReady) {
             if (checkReady()) return Promise.resolve();
@@ -807,7 +901,7 @@
                 (type === 'error' ? 'bg-red-600' : type === 'info' ? 'bg-blue-600' : 'bg-emerald-600');
             toastTimer = setTimeout(() => {
                 box.classList.add('hidden');
-            }, 3000);
+            }, 3200);
         }
 
         window.setSyncStatus = function(state, text) {
@@ -831,7 +925,6 @@
             return isGasType(typeStr) ? 'طن' : 'لتر';
         }
 
-        // فحص منطقي موحّد للوحدة ومتوسط الحمولة لكل شاحنة
         function evaluateEntryAnomalies(type, unit, qty, trucks) {
             const warnings = [];
             const expectedUnit = getExpectedUnitForType(type);
@@ -928,6 +1021,7 @@
             return s;
         }
 
+        // تحقق تشفيري من كلمة مرور المدير عبر Firebase Auth (أو مؤقتاً عبر الجلسة الانتقالية)
         function verifyAdminPassword(title = 'تأكيد صلاحية المدير', desc = 'أدخل كلمة المرور لاعتماد هذا الإجراء الإداري:') {
             return new Promise((resolve) => {
                 const modal = document.getElementById('adminPassModal');
@@ -945,17 +1039,32 @@
 
                 function cleanup(result) {
                     modal.classList.add('hidden');
+                    confirmBtn.disabled = false;
+                    confirmBtn.textContent = 'تأكيد';
                     confirmBtn.onclick = null;
                     cancelBtn.onclick = null;
                     input.onkeydown = null;
                     resolve(result);
                 }
 
-                function attempt() {
-                    if (currentUser && input.value === currentUser.pass) {
-                        cleanup(true);
-                    } else {
+                async function attempt() {
+                    const entered = input.value;
+                    if (!entered) return;
+                    confirmBtn.disabled = true;
+                    confirmBtn.textContent = 'جاري التحقق...';
+                    try {
+                        if (!isLegacySession) {
+                            await window.fbReauthenticate(entered);
+                            cleanup(true);
+                        } else if (legacyPassInMemory !== null && entered === legacyPassInMemory) {
+                            cleanup(true);
+                        } else {
+                            throw new Error('WRONG_PASSWORD');
+                        }
+                    } catch (_) {
                         showToast('كلمة المرور غير صحيحة', 'error');
+                        confirmBtn.disabled = false;
+                        confirmBtn.textContent = 'تأكيد';
                         input.value = '';
                         input.focus();
                     }
@@ -974,7 +1083,48 @@
             });
         }
 
-        // --- طبقة السحابة المطوّرة (المرحلة 2): حفظ فردي ذري + عداد تسلسلي ذري + تحديث لحظي onValue ---
+        // --- نافذة تغيير كلمة المرور الخاصة بالمستخدم ---
+        function openChangePassModal() {
+            if (isLegacySession) {
+                return showToast('أكمل ترحيل الحسابات في الإعدادات أولاً لتغيير كلمة المرور بأمان', 'info');
+            }
+            document.getElementById('cpCurrentPass').value = '';
+            document.getElementById('cpNewPass').value = '';
+            document.getElementById('cpConfirmPass').value = '';
+            document.getElementById('changePassModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('cpCurrentPass').focus(), 50);
+        }
+
+        function closeChangePassModal() {
+            document.getElementById('changePassModal').classList.add('hidden');
+        }
+
+        async function submitChangeMyPassword() {
+            const cur = document.getElementById('cpCurrentPass').value;
+            const nw = document.getElementById('cpNewPass').value;
+            const conf = document.getElementById('cpConfirmPass').value;
+
+            if (!cur || !nw) return showToast('أكمل جميع الحقول', 'error');
+            if (nw.length < 6) return showToast('كلمة المرور الجديدة يجب أن تكون 6 خانات على الأقل', 'error');
+            if (nw !== conf) return showToast('كلمتا المرور غير متطابقتين', 'error');
+
+            const btn = document.getElementById('cpSaveBtn');
+            btn.disabled = true;
+            btn.textContent = 'جاري التحديث...';
+            try {
+                await window.fbChangeMyPassword(cur, nw);
+                closeChangePassModal();
+                showToast('تم تغيير كلمة المرور بنجاح');
+            } catch (err) {
+                console.error(err);
+                showToast('كلمة المرور الحالية غير صحيحة أو تعذر التحديث', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'حفظ كلمة المرور';
+            }
+        }
+
+        // --- طبقة السحابة الآمنة ---
         function ingestFuelDataSnapshot(rawVal) {
             fuelKeyById.clear();
             const list = [];
@@ -999,9 +1149,7 @@
             }, 0);
         }
 
-        // حجز رقم معاملة فريد ذرياً عبر Firebase runTransaction (يمنع تكرار الأرقام نهائياً حتى مع تعدد المستخدمين)
         async function allocateNextSerialNumber() {
-            await window.ensureFirebaseAuth();
             const localMax = getCurrentMaxSerial();
             const counterRef = window.fbRef(window.fbDb, 'counters/lastSerial');
             const txResult = await window.fbRunTransaction(counterRef, (currentVal) => {
@@ -1015,19 +1163,17 @@
             return `txn_${String(recordId).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
         }
 
-        // تحديث مسارات متعددة في عملية ذرية واحدة بدون لمس باقي سجلات fuelData
         async function atomicCloudUpdate(updatesObj) {
             if (!window.fbDb) return false;
             try {
-                await window.ensureFirebaseAuth();
                 window.setSyncStatus('syncing', 'جاري الحفظ...');
                 await window.fbUpdate(window.fbRef(window.fbDb), updatesObj);
-                window.setSyncStatus('ok', `متصل لحظياً • ${formatTimeShortEn()}`);
+                window.setSyncStatus('ok', `متصل آمن • ${formatTimeShortEn()}`);
                 return true;
             } catch (e) {
                 console.error("atomicCloudUpdate error:", e);
                 window.setSyncStatus('error', 'فشل الحفظ');
-                alert("تعذر الحفظ في السحابة. تأكد من الاتصال بالإنترنت وصلاحيات Firebase.");
+                alert("تعذر الحفظ في السحابة. تأكد من الصلاحيات والاتصال بالإنترنت.");
                 return false;
             }
         }
@@ -1035,9 +1181,6 @@
         async function getCloudData(path) {
             if (!window.fbDb) return { ok: false, exists: false, data: null, raw: null };
             try {
-                if (typeof window.ensureFirebaseAuth === 'function') {
-                    await window.ensureFirebaseAuth();
-                }
                 const snapshot = await window.fbGet(window.fbChild(window.fbRef(window.fbDb), path));
                 if (!snapshot.exists()) return { ok: true, exists: false, data: null, raw: null };
                 const raw = snapshot.val();
@@ -1047,7 +1190,6 @@
                 }
                 return { ok: true, exists: true, data: val, raw: raw };
             } catch (e) {
-                console.error("getCloudData error:", path, e);
                 return { ok: false, exists: false, data: null, raw: null, error: e };
             }
         }
@@ -1055,143 +1197,182 @@
         async function saveCloudData(path, data) {
             if (!window.fbDb) return false;
             try {
-                if (typeof window.ensureFirebaseAuth === 'function') {
-                    await window.ensureFirebaseAuth();
-                }
                 window.setSyncStatus('syncing', 'جاري الحفظ...');
                 await window.fbSet(window.fbRef(window.fbDb, path), data);
-                window.setSyncStatus('ok', `متصل لحظياً • ${formatTimeShortEn()}`);
+                window.setSyncStatus('ok', `متصل آمن • ${formatTimeShortEn()}`);
                 return true;
             } catch (e) {
                 console.error("saveCloudData error:", path, e);
                 window.setSyncStatus('error', 'فشل الحفظ');
-                alert("تعذر الحفظ في السحابة. تأكد من الاتصال بالإنترنت وصلاحيات Firebase.");
+                alert("تعذر الحفظ في السحابة. تأكد من الصلاحيات والاتصال بالإنترنت.");
                 return false;
             }
         }
 
         async function loadCloudToLocal() {
             window.setSyncStatus('syncing', 'جاري المزامنة...');
-            const [resUsers, resFuelTypes, resBenfs, resFuelData] = await Promise.all([
-                getCloudData('appUsers'),
+            const [resFuelTypes, resBenfs, resFuelData] = await Promise.all([
                 getCloudData('fuelTypes'),
                 getCloudData('beneficiaries'),
                 getCloudData('fuelData')
             ]);
 
-            const allOk = resUsers.ok && resFuelTypes.ok && resBenfs.ok && resFuelData.ok;
-
-            if (resUsers.ok && resUsers.exists && Array.isArray(resUsers.data) && resUsers.data.length > 0) {
-                const uniqueUsers = Array.from(new Map(resUsers.data.filter(Boolean).map(u => [String(u.id), u])).values());
-                localStorage.setItem('appUsers', JSON.stringify(uniqueUsers));
-            }
+            const allOk = resFuelTypes.ok && resBenfs.ok && resFuelData.ok;
 
             if (resFuelTypes.ok && resFuelTypes.exists && Array.isArray(resFuelTypes.data) && resFuelTypes.data.length > 0) {
-                const uniqueTypes = [...new Set(resFuelTypes.data.filter(Boolean))];
-                localStorage.setItem('fuelTypes', JSON.stringify(uniqueTypes));
+                localStorage.setItem('fuelTypes', JSON.stringify([...new Set(resFuelTypes.data.filter(Boolean))]));
             }
 
             if (resBenfs.ok && resBenfs.exists && Array.isArray(resBenfs.data) && resBenfs.data.length > 0) {
-                const uniqueBenfs = [...new Set(resBenfs.data.filter(Boolean))];
-                localStorage.setItem('beneficiaries', JSON.stringify(uniqueBenfs));
+                localStorage.setItem('beneficiaries', JSON.stringify([...new Set(resBenfs.data.filter(Boolean))]));
             }
 
             if (resFuelData.ok && resFuelData.exists) {
                 ingestFuelDataSnapshot(resFuelData.raw);
             }
 
+            if (currentUser && currentUser.role === 'admin') {
+                const resProfiles = await getCloudData('userProfiles');
+                if (resProfiles.ok && resProfiles.exists && resProfiles.raw) {
+                    cachedUserProfiles = Object.entries(resProfiles.raw)
+                        .filter(([, v]) => v && typeof v === 'object')
+                        .map(([uid, v]) => ({ ...v, uid: v.uid || uid }));
+                }
+            }
+
             if (allOk) {
-                window.setSyncStatus('ok', `متصل لحظياً • ${formatTimeShortEn()}`);
+                window.setSyncStatus('ok', `${isLegacySession ? 'وضع انتقالي' : 'متصل آمن'} • ${formatTimeShortEn()}`);
             } else {
                 window.setSyncStatus('error', 'تعذر المزامنة');
             }
             return allOk;
         }
 
-        // تفعيل الاستماع اللحظي (onValue) لتحديث البيانات فورياً على الحاسوب والهاتف دون إعادة تحميل
-        function attachRealtimeListeners() {
-            if (realtimeListenersAttached || !window.fbDb || typeof window.fbOnValue !== 'function') return;
-            realtimeListenersAttached = true;
-
-            window.fbOnValue(window.fbRef(window.fbDb, 'fuelData'), (snapshot) => {
-                if (snapshot.exists()) {
-                    ingestFuelDataSnapshot(snapshot.val());
-                } else {
-                    fuelKeyById.clear();
-                    localStorage.setItem('fuelData', JSON.stringify([]));
-                }
-                window.setSyncStatus('ok', `متصل لحظياً • ${formatTimeShortEn()}`);
-                if (!currentUser) return;
-                if (activeTabId === 'report-tab') {
-                    renderCurrentReportView();
-                } else if (activeTabId === 'audit-tab') {
-                    generateAuditReport(true);
-                }
-            }, (err) => {
-                console.error('Realtime fuelData error:', err);
-                window.setSyncStatus('error', 'انقطع التزامن');
+        function detachRealtimeListeners() {
+            realtimeUnsubscribes.forEach(unsub => {
+                try { if (typeof unsub === 'function') unsub(); } catch (_) {}
             });
-
-            window.fbOnValue(window.fbRef(window.fbDb, 'appUsers'), (snapshot) => {
-                if (!snapshot.exists()) return;
-                let val = snapshot.val();
-                if (val && typeof val === 'object' && !Array.isArray(val)) val = Object.values(val);
-                if (Array.isArray(val) && val.length > 0) {
-                    const uniqueUsers = Array.from(new Map(val.filter(Boolean).map(u => [String(u.id), u])).values());
-                    localStorage.setItem('appUsers', JSON.stringify(uniqueUsers));
-                    if (currentUser && activeTabId === 'settings-tab' && currentUser.role === 'admin') {
-                        renderUsersTable();
-                    }
-                }
-            });
-
-            window.fbOnValue(window.fbRef(window.fbDb, 'beneficiaries'), (snapshot) => {
-                if (!snapshot.exists()) return;
-                let val = snapshot.val();
-                if (val && typeof val === 'object' && !Array.isArray(val)) val = Object.values(val);
-                if (Array.isArray(val) && val.length > 0) {
-                    const uniqueBenfs = [...new Set(val.filter(Boolean))];
-                    localStorage.setItem('beneficiaries', JSON.stringify(uniqueBenfs));
-                    if (currentUser) {
-                        updateSelectOptions(true);
-                        if (activeTabId === 'settings-tab') renderSettingsList('beneficiaries', 'beneficiariesList');
-                    }
-                }
-            });
-
-            window.fbOnValue(window.fbRef(window.fbDb, 'fuelTypes'), (snapshot) => {
-                if (!snapshot.exists()) return;
-                let val = snapshot.val();
-                if (val && typeof val === 'object' && !Array.isArray(val)) val = Object.values(val);
-                if (Array.isArray(val) && val.length > 0) {
-                    const uniqueTypes = [...new Set(val.filter(Boolean))];
-                    localStorage.setItem('fuelTypes', JSON.stringify(uniqueTypes));
-                    if (currentUser) {
-                        updateSelectOptions(true);
-                        if (activeTabId === 'settings-tab') renderSettingsList('fuelTypes', 'fuelTypesList');
-                    }
-                }
-            });
+            realtimeUnsubscribes = [];
         }
 
-        window.initCloudSystem = async function() {
-            await loadCloudToLocal();
-            attachRealtimeListeners();
+        function attachRealtimeListeners() {
+            detachRealtimeListeners();
+            if (!window.fbDb || typeof window.fbOnValue !== 'function' || !currentUser) return;
+
+            realtimeUnsubscribes.push(
+                window.fbOnValue(window.fbRef(window.fbDb, 'fuelData'), (snapshot) => {
+                    if (snapshot.exists()) {
+                        ingestFuelDataSnapshot(snapshot.val());
+                    } else {
+                        fuelKeyById.clear();
+                        localStorage.setItem('fuelData', JSON.stringify([]));
+                    }
+                    window.setSyncStatus('ok', `${isLegacySession ? 'وضع انتقالي' : 'متصل آمن'} • ${formatTimeShortEn()}`);
+                    if (!currentUser) return;
+                    if (activeTabId === 'report-tab') renderCurrentReportView();
+                    else if (activeTabId === 'audit-tab') generateAuditReport(true);
+                }, (err) => {
+                    console.error('Realtime fuelData error:', err);
+                    window.setSyncStatus('error', 'انقطع التزامن');
+                })
+            );
+
+            realtimeUnsubscribes.push(
+                window.fbOnValue(window.fbRef(window.fbDb, 'beneficiaries'), (snapshot) => {
+                    if (!snapshot.exists()) return;
+                    let val = snapshot.val();
+                    if (val && typeof val === 'object' && !Array.isArray(val)) val = Object.values(val);
+                    if (Array.isArray(val) && val.length > 0) {
+                        localStorage.setItem('beneficiaries', JSON.stringify([...new Set(val.filter(Boolean))]));
+                        if (currentUser) {
+                            updateSelectOptions(true);
+                            if (activeTabId === 'settings-tab') renderSettingsList('beneficiaries', 'beneficiariesList');
+                        }
+                    }
+                })
+            );
+
+            realtimeUnsubscribes.push(
+                window.fbOnValue(window.fbRef(window.fbDb, 'fuelTypes'), (snapshot) => {
+                    if (!snapshot.exists()) return;
+                    let val = snapshot.val();
+                    if (val && typeof val === 'object' && !Array.isArray(val)) val = Object.values(val);
+                    if (Array.isArray(val) && val.length > 0) {
+                        localStorage.setItem('fuelTypes', JSON.stringify([...new Set(val.filter(Boolean))]));
+                        if (currentUser) {
+                            updateSelectOptions(true);
+                            if (activeTabId === 'settings-tab') renderSettingsList('fuelTypes', 'fuelTypesList');
+                        }
+                    }
+                })
+            );
+
+            // مراقبة فورية لحالة حساب المستخدم الحالي (إذا عطّله المدير يُسجّل خروجه لحظياً)
+            if (!isLegacySession && currentUser.uid) {
+                realtimeUnsubscribes.push(
+                    window.fbOnValue(window.fbRef(window.fbDb, `userProfiles/${currentUser.uid}`), (snapshot) => {
+                        if (!snapshot.exists() || snapshot.val().active === false) {
+                            alert('تم تعطيل صلاحية حسابك من قبل مدير النظام.');
+                            logout();
+                            return;
+                        }
+                        const updatedProfile = { ...snapshot.val(), uid: currentUser.uid };
+                        const roleChanged = updatedProfile.role !== currentUser.role;
+                        currentUser = updatedProfile;
+                        if (roleChanged) setupUIBasedOnRole();
+                    })
+                );
+            }
+
+            // المدير فقط يراقب قائمة جميع المستخدمين لحظياً
+            if (currentUser.role === 'admin' && !isLegacySession) {
+                realtimeUnsubscribes.push(
+                    window.fbOnValue(window.fbRef(window.fbDb, 'userProfiles'), (snapshot) => {
+                        if (!snapshot.exists()) {
+                            cachedUserProfiles = [];
+                        } else {
+                            const raw = snapshot.val();
+                            cachedUserProfiles = Object.entries(raw)
+                                .filter(([, v]) => v && typeof v === 'object')
+                                .map(([uid, v]) => ({ ...v, uid: v.uid || uid }));
+                        }
+                        if (activeTabId === 'settings-tab') renderUsersTable();
+                    })
+                );
+            }
+        }
+
+        // --- تهيئة الجلسة الآمنة عند فتح التطبيق (بدون تخزين أي كلمة مرور في localStorage) ---
+        window.initSecureApp = async function() {
+            // تنظيف أي بيانات قديمة تحتوي كلمات مرور من الإصدارات السابقة
+            localStorage.removeItem('loggedInUser');
+            localStorage.removeItem('appUsers');
 
             document.getElementById('dateInput').value = getTodayString();
             document.getElementById('trucksInput').value = "1";
 
-            const savedUser = JSON.parse(localStorage.getItem('loggedInUser'));
-            if (savedUser) {
-                const users = JSON.parse(localStorage.getItem('appUsers')) || [];
-                const userInDb = users.find(u => String(u.id) === String(savedUser.id));
-                if (userInDb) {
-                    currentUser = userInDb;
-                    enterAuthenticatedApp();
-                } else {
-                    logout();
+            try {
+                const fbUser = await window.waitForInitialAuth();
+                if (fbUser && !fbUser.isAnonymous) {
+                    const profRes = await getCloudData(`userProfiles/${fbUser.uid}`);
+                    if (profRes.ok && profRes.exists && profRes.raw && profRes.raw.active !== false) {
+                        currentUser = { ...profRes.raw, uid: fbUser.uid };
+                        isLegacySession = false;
+                        legacyPassInMemory = null;
+                        await loadCloudToLocal();
+                        attachRealtimeListeners();
+                        enterAuthenticatedApp();
+                        if (currentUser.role === 'admin') checkLegacyMigrationStatus();
+                        return;
+                    } else {
+                        await window.fbSignOut();
+                    }
                 }
+            } catch (err) {
+                console.error('Session restore error:', err);
             }
+
+            window.setSyncStatus('ok', 'جاهز لتسجيل الدخول الآمن');
         };
 
         function enterAuthenticatedApp() {
@@ -1205,40 +1386,114 @@
             document.getElementById('userInfo').style.display = 'flex';
             document.getElementById('userNameDisplay').innerText = `مرحباً: ${currentUser.name}`;
 
+            const legacyBanner = document.getElementById('legacyModeBanner');
+            const authBadge = document.getElementById('authModeBadge');
+            if (isLegacySession) {
+                if (legacyBanner) legacyBanner.classList.remove('hidden');
+                if (authBadge) {
+                    authBadge.textContent = 'وضع الترقية الانتقالي';
+                    authBadge.className = 'text-[10px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900';
+                }
+            } else {
+                if (legacyBanner) legacyBanner.classList.add('hidden');
+                if (authBadge) {
+                    authBadge.textContent = 'مصادقة مشفّرة ✓';
+                    authBadge.className = 'text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800';
+                }
+            }
+
             updateSelectOptions(false);
             setupUIBasedOnRole();
         }
 
+        // --- تسجيل الدخول: يحاول Firebase Email/Password أولاً، ثم ينتقل للوضع الانتقالي فقط إذا لم يُرحَّل الحساب بعد ---
         async function login() {
+            const id = toEnglishDigits(document.getElementById('loginId').value.trim());
+            const pass = document.getElementById('loginPass').value;
+            if (!id || !pass) return showToast('أدخل رقم الهوية وكلمة المرور', 'error');
+
             const btn = document.getElementById('loginBtn');
             btn.disabled = true;
-            btn.textContent = 'جاري التحقق...';
+            btn.textContent = 'جاري التحقق الآمن...';
+
             try {
-                await loadCloudToLocal();
-                attachRealtimeListeners();
-                const id = toEnglishDigits(document.getElementById('loginId').value.trim());
-                const pass = document.getElementById('loginPass').value;
-                const users = JSON.parse(localStorage.getItem('appUsers')) || [];
-
-                const user = users.find(u => toEnglishDigits(String(u.id)) === id && u.pass === pass);
-
-                if (user) {
-                    currentUser = user;
-                    localStorage.setItem('loggedInUser', JSON.stringify(user));
-                    enterAuthenticatedApp();
-                    showToast(`أهلاً بك، ${user.name}`);
-                } else {
-                    showToast('بيانات الدخول غير صحيحة!', 'error');
+                // المحاولة 1: مصادقة Firebase Email/Password الحقيقية (المرحلة الثالثة)
+                const authEmail = idToAuthEmail(id);
+                if (pass.length >= 6) {
+                    try {
+                        const cred = await window.fbSignInEmail(authEmail, pass);
+                        const uid = cred.user.uid;
+                        const profRes = await getCloudData(`userProfiles/${uid}`);
+                        if (profRes.ok && profRes.exists && profRes.raw) {
+                            if (profRes.raw.active === false) {
+                                await window.fbSignOut();
+                                return showToast('هذا الحساب معطّل من قبل مدير النظام', 'error');
+                            }
+                            currentUser = { ...profRes.raw, uid };
+                            isLegacySession = false;
+                            legacyPassInMemory = null;
+                            await loadCloudToLocal();
+                            attachRealtimeListeners();
+                            enterAuthenticatedApp();
+                            if (currentUser.role === 'admin') checkLegacyMigrationStatus();
+                            showToast(`أهلاً بك، ${currentUser.name}`);
+                            return;
+                        }
+                    } catch (emailErr) {
+                        // نتابع للمحاولة الانتقالية فقط إذا لم يكن الحساب مرحّلاً بعد
+                        console.info('Email/Password sign-in fallback check:', emailErr && emailErr.code);
+                    }
                 }
+
+                // المحاولة 2 (فقط أثناء مرحلة الترقية قبل تعطيل Anonymous وإغلاق appUsers):
+                try {
+                    await window.fbSignInAnon();
+                    const legacyRes = await getCloudData('appUsers');
+                    if (legacyRes.ok && legacyRes.exists && Array.isArray(legacyRes.data)) {
+                        const legacyUsers = Array.from(
+                            new Map(legacyRes.data.filter(Boolean).map(u => [toEnglishDigits(String(u.id)), u])).values()
+                        );
+                        const match = legacyUsers.find(u => toEnglishDigits(String(u.id)) === id && u.pass === pass);
+                        if (match) {
+                            currentUser = { id: toEnglishDigits(String(match.id)), name: match.name, role: match.role, active: true };
+                            isLegacySession = true;
+                            legacyPassInMemory = pass;
+                            legacyUsersForMigration = legacyUsers;
+                            await loadCloudToLocal();
+                            attachRealtimeListeners();
+                            enterAuthenticatedApp();
+                            if (currentUser.role === 'admin') {
+                                await checkLegacyMigrationStatus();
+                                showToast('دخلت بوضع الترقية الانتقالي — افتح الإعدادات لإكمال ترحيل الحسابات', 'info');
+                            } else {
+                                showToast(`أهلاً بك، ${currentUser.name}`);
+                            }
+                            return;
+                        }
+                    }
+                    await window.fbSignOut();
+                } catch (_) {
+                    // بعد تطبيق قواعد المرحلة الثالثة وتعطيل Anonymous، يُرفض الدخول الانتقالي تلقائياً بالكامل
+                }
+
+                showToast('بيانات الدخول غير صحيحة!', 'error');
             } finally {
                 btn.disabled = false;
                 btn.textContent = 'دخول للنظام';
             }
         }
 
-        function logout() {
+        async function logout() {
+            detachRealtimeListeners();
             currentUser = null;
+            isLegacySession = false;
+            legacyPassInMemory = null;
+            cachedUserProfiles = [];
+            legacyUsersForMigration = [];
             localStorage.removeItem('loggedInUser');
+            localStorage.removeItem('appUsers');
+
+            try { await window.fbSignOut(); } catch (_) {}
 
             ['input-tab', 'report-tab', 'audit-tab', 'settings-tab'].forEach(id => {
                 const el = document.getElementById(id);
@@ -1259,6 +1514,166 @@
 
             document.getElementById('loginId').value = '';
             document.getElementById('loginPass').value = '';
+            window.setSyncStatus('ok', 'تم تسجيل الخروج بأمان');
+        }
+
+        // --- معالج الترقية الآمنة من appUsers إلى Firebase Email/Password + userProfiles ---
+        async function checkLegacyMigrationStatus() {
+            const card = document.getElementById('migrationWizardCard');
+            const container = document.getElementById('migrationUsersContainer');
+            const purgeBtn = document.getElementById('btnPurgeLegacyUsers');
+            if (!card || !container || !currentUser || currentUser.role !== 'admin') return;
+
+            const legacyRes = await getCloudData('appUsers');
+            if (!legacyRes.ok || !legacyRes.exists || !Array.isArray(legacyRes.data) || legacyRes.data.length === 0) {
+                card.classList.add('hidden');
+                return;
+            }
+
+            legacyUsersForMigration = Array.from(
+                new Map(legacyRes.data.filter(Boolean).map(u => [toEnglishDigits(String(u.id)), u])).values()
+            );
+
+            // التحقق من الحسابات المرحّلة فعلياً
+            const profRes = await getCloudData('userProfiles');
+            const existingProfiles = (profRes.ok && profRes.exists && profRes.raw)
+                ? Object.values(profRes.raw).filter(Boolean)
+                : [];
+
+            const migratedIds = new Set(existingProfiles.map(p => toEnglishDigits(String(p.id))));
+
+            container.innerHTML = legacyUsersForMigration.map((u, idx) => {
+                const uidKey = toEnglishDigits(String(u.id));
+                const alreadyMigrated = migratedIds.has(uidKey);
+                const passStr = String(u.pass || '');
+                const needsNewPass = passStr.length < 6;
+                const roleLabel = u.role === 'admin' ? 'مدير' : (u.role === 'entry' ? 'مدخل' : 'مستعرض');
+
+                return `
+                    <div class="p-2.5 rounded-lg border ${alreadyMigrated ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200'}">
+                        <div class="flex flex-wrap justify-between items-center gap-2">
+                            <div>
+                                <span class="font-bold text-slate-800">${escapeHtml(u.name)}</span>
+                                <span class="text-slate-500 mx-1">(${escapeEnHtml(uidKey)} • ${roleLabel})</span>
+                            </div>
+                            ${alreadyMigrated
+                                ? `<span class="text-emerald-700 font-bold">✓ مرحّل وجاهز</span>`
+                                : (needsNewPass
+                                    ? `<span class="text-amber-700 font-bold">كلمة المرور القديمة أقل من 6 خانات</span>`
+                                    : `<span class="text-blue-700 font-bold">سيُرحَّل بنفس كلمة المرور الحالية دون تغيير</span>`)
+                            }
+                        </div>
+                        ${(!alreadyMigrated && needsNewPass) ? `
+                            <div class="mt-2">
+                                <input type="password" id="migPass_${idx}" placeholder="أدخل كلمة مرور جديدة لهذا الحساب (6 خانات على الأقل)" class="w-full border border-amber-300 bg-white p-2 rounded-lg text-xs">
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            const allMigrated = legacyUsersForMigration.every(u => migratedIds.has(toEnglishDigits(String(u.id))));
+            if (allMigrated && existingProfiles.length > 0) {
+                purgeBtn.classList.remove('hidden');
+            } else {
+                purgeBtn.classList.add('hidden');
+            }
+
+            card.classList.remove('hidden');
+        }
+
+        async function runSecurityMigration() {
+            if (!legacyUsersForMigration.length) return;
+            const logBox = document.getElementById('migrationLog');
+            const btn = document.getElementById('btnRunMigration');
+            logBox.innerHTML = '';
+            logBox.classList.remove('hidden');
+
+            const addLog = (msg) => {
+                logBox.innerHTML += `<div>${escapeEnHtml(msg)}</div>`;
+                logBox.scrollTop = logBox.scrollHeight;
+            };
+
+            // التحقق أولاً من تعبئة كلمات المرور للحسابات الأقل من 6 خانات
+            const migrationPlan = [];
+            for (let i = 0; i < legacyUsersForMigration.length; i++) {
+                const u = legacyUsersForMigration[i];
+                const cleanId = toEnglishDigits(String(u.id));
+                const passInput = document.getElementById(`migPass_${i}`);
+                let finalPass = String(u.pass || '');
+                if (passInput) {
+                    finalPass = passInput.value.trim();
+                    if (finalPass.length < 6) {
+                        return showToast(`أدخل كلمة مرور من 6 خانات على الأقل لحساب "${u.name}" (${cleanId})`, 'error');
+                    }
+                }
+                migrationPlan.push({ id: cleanId, name: u.name, role: u.role || 'viewer', pass: finalPass });
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'جاري الترحيل...';
+            let successCount = 0;
+
+            try {
+                const updates = {};
+                for (const item of migrationPlan) {
+                    const email = idToAuthEmail(item.id);
+                    addLog(`• جاري إنشاء وتوثيق حساب ${item.name} (${item.id})...`);
+                    try {
+                        const res = await window.fbAdminProvisionUser(email, item.pass);
+                        updates[`userProfiles/${res.uid}`] = {
+                            uid: res.uid,
+                            id: item.id,
+                            name: item.name,
+                            role: item.role,
+                            active: true,
+                            email: email,
+                            migratedAt: formatDateTimeEn()
+                        };
+                        successCount++;
+                        addLog(`  ✓ تم التوثيق بنجاح (${res.existed ? 'حساب موجود مسبقاً' : 'حساب جديد'})`);
+                    } catch (err) {
+                        const code = err && err.code ? err.code : String(err);
+                        addLog(`  ✗ تعذر ترحيل ${item.id}: ${code}`);
+                        if (code === 'auth/operation-not-allowed') {
+                            addLog('  ← يجب تفعيل Email/Password أولاً في Firebase Console -> Authentication -> Sign-in method');
+                            break;
+                        }
+                    }
+                }
+
+                if (Object.keys(updates).length > 0) {
+                    // تثبيت عداد المعاملات عند أعلى رقم موجود
+                    const maxSerial = getCurrentMaxSerial();
+                    updates['counters/lastSerial'] = maxSerial;
+                    const ok = await atomicCloudUpdate(updates);
+                    if (ok) {
+                        addLog(`✓ تم حفظ ${successCount} ملف صلاحيات في userProfiles وضبط عدّاد المعاملات عند ${maxSerial}.`);
+                        addLog('→ الخطوة التالية: اضغط على "2. مسح كلمات المرور القديمة (appUsers)" ثم سجّل الخروج وأعد الدخول بحسابك المرحّل.');
+                        await checkLegacyMigrationStatus();
+                        await loadCloudToLocal();
+                        renderUsersTable();
+                        showToast('تم ترحيل الحسابات بنجاح!');
+                    }
+                }
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '1. ترحيل الحسابات الآن';
+            }
+        }
+
+        async function purgeLegacyAppUsers() {
+            if (!confirm('هل تأكدت أن جميع الحسابات أصبحت ظاهرة بعلامة (✓ مرحّل وجاهز)؟ سيتم مسح جدول كلمات المرور النصية القديم (appUsers) نهائياً من السحابة وتسجيل خروجك لتجربة الدخول الآمن الجديد.')) {
+                return;
+            }
+            try {
+                await window.fbRemove(window.fbRef(window.fbDb, 'appUsers'));
+                alert('تم مسح جدول كلمات المرور القديم (appUsers) بنجاح! سيتم تسجيل خروجك الآن لتسجيل الدخول بالنظام المشفّر الجديد، ثم انشر ملف database.rules.json في Firebase وعطّل Anonymous.');
+                await logout();
+            } catch (err) {
+                console.error(err);
+                alert('تعذر مسح appUsers: ' + (err && err.message ? err.message : err));
+            }
         }
 
         function setupUIBasedOnRole() {
@@ -1291,7 +1706,7 @@
                 });
 
                 renderUsersTable();
-                switchTab('input-tab');
+                switchTab(isLegacySession ? 'settings-tab' : 'input-tab');
             } else if (currentUser.role === 'entry') {
                 const inputBtn = document.getElementById('btn-input-tab');
                 inputBtn.classList.remove('hidden');
@@ -1303,24 +1718,43 @@
         }
 
         function renderUsersTable() {
-            let users = JSON.parse(localStorage.getItem('appUsers')) || [];
-            users = Array.from(new Map(users.map(u => [String(u.id), u])).values());
-
             const tbody = document.getElementById('usersListTable');
             if (!tbody) return;
 
-            tbody.innerHTML = users.map(u => `
-                <tr>
-                    <td class="border p-1.5">${escapeEnHtml(u.id)}</td>
-                    <td class="border p-1.5 font-semibold">${escapeHtml(u.name)}</td>
-                    <td class="border p-1.5">${u.role === 'admin' ? 'مدير' : (u.role === 'entry' ? 'مدخل' : 'مستعرض')}</td>
-                    <td class="border p-1.5">
-                        ${u.id !== 'admin' && currentUser && String(u.id) !== String(currentUser.id)
-                            ? `<button type="button" data-action="delete-user" data-id="${escapeHtml(u.id)}" class="text-red-600 hover:bg-red-50 font-bold px-2 py-0.5 rounded">X</button>`
-                            : '-'}
-                    </td>
-                </tr>
-            `).join('');
+            if (cachedUserProfiles.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="border p-3 text-slate-500">لا توجد حسابات مرحّلة في userProfiles بعد — استخدم معالج الترقية أعلاه</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = cachedUserProfiles.map(u => {
+                const isMe = currentUser && u.uid === currentUser.uid;
+                const isActive = u.active !== false;
+                const statusBadge = isActive
+                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">نشط</span>`
+                    : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800">معطّل</span>`;
+
+                const roleControl = isMe
+                    ? `<span class="font-bold text-blue-800">مدير (أنت)</span>`
+                    : `<select data-role-uid="${escapeHtml(u.uid)}" onchange="changeUserRole(this)" class="border rounded px-1.5 py-0.5 text-[11px] bg-slate-50">
+                            <option value="viewer" ${u.role === 'viewer' ? 'selected' : ''}>مستعرض</option>
+                            <option value="entry" ${u.role === 'entry' ? 'selected' : ''}>مدخل</option>
+                            <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>مدير</option>
+                       </select>`;
+
+                const actionBtn = isMe
+                    ? '-'
+                    : `<button type="button" data-action="toggle-user-active" data-uid="${escapeHtml(u.uid)}" data-next="${isActive ? 'false' : 'true'}" class="${isActive ? 'text-red-600 hover:bg-red-50' : 'text-emerald-700 hover:bg-emerald-50'} font-bold px-2 py-0.5 rounded text-[11px]">${isActive ? 'تعطيل' : 'تفعيل'}</button>`;
+
+                return `
+                    <tr class="${isActive ? '' : 'bg-red-50/40 opacity-75'}">
+                        <td class="border p-1.5"><span class="en-num">${escapeEnHtml(u.id)}</span></td>
+                        <td class="border p-1.5 font-semibold">${escapeHtml(u.name)}</td>
+                        <td class="border p-1.5">${roleControl}</td>
+                        <td class="border p-1.5">${statusBadge}</td>
+                        <td class="border p-1.5">${actionBtn}</td>
+                    </tr>
+                `;
+            }).join('');
         }
 
         async function addUser() {
@@ -1330,39 +1764,72 @@
             const role = document.getElementById('newUserRole').value;
 
             if (!id || !name || !pass) return showToast('أكمل جميع بيانات المستخدم', 'error');
+            if (pass.length < 6) return showToast('كلمة المرور يجب أن تكون 6 خانات على الأقل', 'error');
+            if (cachedUserProfiles.some(u => toEnglishDigits(String(u.id)) === id)) {
+                return showToast('رقم الهوية موجود مسبقاً!', 'error');
+            }
 
-            const synced = await loadCloudToLocal();
-            if (!synced) return alert('تعذر الاتصال بالسحابة، لا يمكن إضافة المستخدم حالياً.');
-
-            let users = JSON.parse(localStorage.getItem('appUsers')) || [];
-            if (users.find(u => String(u.id) === id)) return showToast('رقم الهوية موجود مسبقاً!', 'error');
-
-            users.push({ id, name, pass, role });
-            users = Array.from(new Map(users.map(u => [String(u.id), u])).values());
-            const saved = await saveCloudData('appUsers', users);
-            if (saved) {
-                localStorage.setItem('appUsers', JSON.stringify(users));
-                renderUsersTable();
-                document.getElementById('newUserId').value = '';
-                document.getElementById('newUserName').value = '';
-                document.getElementById('newUserPass').value = '';
-                showToast('تمت إضافة المستخدم بنجاح');
+            const btn = document.getElementById('addUserBtn');
+            btn.disabled = true;
+            btn.textContent = 'جاري إنشاء الحساب المشفّر...';
+            try {
+                const email = idToAuthEmail(id);
+                const res = await window.fbAdminProvisionUser(email, pass);
+                const saved = await atomicCloudUpdate({
+                    [`userProfiles/${res.uid}`]: {
+                        uid: res.uid,
+                        id: id,
+                        name: name,
+                        role: role,
+                        active: true,
+                        email: email,
+                        createdAt: formatDateTimeEn()
+                    }
+                });
+                if (saved) {
+                    document.getElementById('newUserId').value = '';
+                    document.getElementById('newUserName').value = '';
+                    document.getElementById('newUserPass').value = '';
+                    await loadCloudToLocal();
+                    renderUsersTable();
+                    showToast(`تم إنشاء حساب "${name}" بنجاح`);
+                }
+            } catch (err) {
+                console.error(err);
+                const code = err && err.code ? err.code : '';
+                if (code === 'auth/operation-not-allowed') {
+                    alert('يرجى تفعيل Email/Password في Firebase Console أولاً.');
+                } else if (code === 'auth/email-already-in-use' || code === 'auth/invalid-credential') {
+                    alert('هذا الرقم مسجّل مسبقاً في Firebase Auth بكلمة مرور مختلفة.');
+                } else {
+                    alert('تعذر إنشاء المستخدم: ' + code);
+                }
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'إضافة مستخدم آمن';
             }
         }
 
-        async function deleteUser(id) {
-            if (!confirm("تأكيد حذف المستخدم؟")) return;
-            const synced = await loadCloudToLocal();
-            if (!synced) return alert('تعذر الاتصال بالسحابة، لا يمكن تنفيذ الحذف حالياً.');
+        async function changeUserRole(selectEl) {
+            const uid = selectEl.getAttribute('data-role-uid');
+            const newRole = selectEl.value;
+            if (!uid) return;
+            const saved = await atomicCloudUpdate({
+                [`userProfiles/${uid}/role`]: newRole
+            });
+            if (saved) showToast('تم تحديث صلاحية المستخدم فورياً');
+        }
 
-            let users = JSON.parse(localStorage.getItem('appUsers')) || [];
-            users = users.filter(u => String(u.id) !== String(id));
-            users = Array.from(new Map(users.map(u => [String(u.id), u])).values());
-            const saved = await saveCloudData('appUsers', users);
+        async function toggleUserActive(uid, nextActive) {
+            const label = nextActive ? 'تفعيل' : 'تعطيل';
+            if (!confirm(`تأكيد ${label} هذا الحساب؟`)) return;
+            const saved = await atomicCloudUpdate({
+                [`userProfiles/${uid}/active`]: nextActive
+            });
             if (saved) {
-                localStorage.setItem('appUsers', JSON.stringify(users));
+                await loadCloudToLocal();
                 renderUsersTable();
-                showToast('تم حذف المستخدم');
+                showToast(nextActive ? 'تم تفعيل الحساب' : 'تم تعطيل الحساب وإيقاف وصوله فوراً');
             }
         }
 
@@ -1402,11 +1869,12 @@
                 renderSettingsList('beneficiaries', 'beneficiariesList');
                 if (currentUser && currentUser.role === 'admin') {
                     renderUsersTable();
+                    checkLegacyMigrationStatus();
                 }
             }
         }
 
-        // --- النسخ الاحتياطي والاستعادة الكاملة (JSON) ---
+        // --- النسخ الاحتياطي والاستعادة الكاملة (JSON — بدون كلمات مرور إطلاقاً) ---
         async function exportJsonBackup() {
             const synced = await loadCloudToLocal();
             if (!synced) {
@@ -1414,11 +1882,11 @@
             }
             const payload = {
                 app: 'fuel-app',
-                version: 'phase2',
+                version: 'phase3',
                 exportedAt: new Date().toISOString(),
                 exportedBy: currentUser ? currentUser.name : 'unknown',
                 data: {
-                    appUsers: JSON.parse(localStorage.getItem('appUsers')) || [],
+                    userProfiles: cachedUserProfiles,
                     beneficiaries: JSON.parse(localStorage.getItem('beneficiaries')) || [],
                     fuelTypes: JSON.parse(localStorage.getItem('fuelTypes')) || [],
                     fuelData: JSON.parse(localStorage.getItem('fuelData')) || []
@@ -1435,7 +1903,7 @@
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
-            showToast(`تم تنزيل النسخة الاحتياطية (${formatNumber(payload.data.fuelData.length)} سجل)`);
+            showToast(`تم تنزيل النسخة الاحتياطية الآمنة (${formatNumber(payload.data.fuelData.length)} سجل)`);
         }
 
         async function restoreJsonBackup(event) {
@@ -1446,14 +1914,14 @@
                 try {
                     const parsed = JSON.parse(e.target.result);
                     const d = parsed && parsed.data ? parsed.data : null;
-                    if (!d || !Array.isArray(d.fuelData) || !Array.isArray(d.appUsers) || !Array.isArray(d.beneficiaries) || !Array.isArray(d.fuelTypes)) {
+                    if (!d || !Array.isArray(d.fuelData) || !Array.isArray(d.beneficiaries) || !Array.isArray(d.fuelTypes)) {
                         event.target.value = '';
                         return alert('ملف النسخة الاحتياطية غير صالح أو تالف.');
                     }
 
                     const okPass = await verifyAdminPassword(
                         'تأكيد استعادة النسخة الاحتياطية',
-                        `سيتم استبدال بيانات السحابة بهذه النسخة (${formatNumber(d.fuelData.length)} حركة، ${formatNumber(d.beneficiaries.length)} جهة، ${formatNumber(d.fuelTypes.length)} صنف). أدخل كلمة مرور المدير:`
+                        `سيتم استعادة البيانات التالية (${formatNumber(d.fuelData.length)} حركة، ${formatNumber(d.beneficiaries.length)} جهة، ${formatNumber(d.fuelTypes.length)} صنف) مع الإبقاء على حسابات الدخول سليمة. أدخل كلمة مرور المدير:`
                     );
                     if (!okPass) {
                         event.target.value = '';
@@ -1466,15 +1934,13 @@
                     }
 
                     const maxSerial = d.fuelData.reduce((m, r) => Math.max(m, Number(r && r.serialNo) || 0), 0);
-                    const ok1 = await saveCloudData('appUsers', d.appUsers);
-                    const ok2 = await saveCloudData('beneficiaries', d.beneficiaries);
-                    const ok3 = await saveCloudData('fuelTypes', d.fuelTypes);
-                    const ok4 = await saveCloudData('fuelData', d.fuelData);
+                    const ok1 = await saveCloudData('beneficiaries', d.beneficiaries);
+                    const ok2 = await saveCloudData('fuelTypes', d.fuelTypes);
+                    const ok3 = await saveCloudData('fuelData', d.fuelData);
                     await saveCloudData('counters/lastSerial', maxSerial);
 
-                    if (ok1 && ok2 && ok3 && ok4) {
+                    if (ok1 && ok2 && ok3) {
                         await loadCloudToLocal();
-                        renderUsersTable();
                         renderSettingsList('fuelTypes', 'fuelTypesList');
                         renderSettingsList('beneficiaries', 'beneficiariesList');
                         updateSelectOptions(false);
@@ -1490,7 +1956,7 @@
             reader.readAsText(file, 'utf-8');
         }
 
-        // --- أداة فحص سلامة البيانات الحالية (للقراءة فقط) ---
+        // --- أداة فحص سلامة البيانات الحالية ---
         async function runDataQualityAudit() {
             await loadCloudToLocal();
             const data = (JSON.parse(localStorage.getItem('fuelData')) || []).filter(r => r && !r.isDeleted);
@@ -1645,7 +2111,7 @@
             document.getElementById('kpiDailyAvg').textContent = `متوسط يومي: ${toEnglishDigits(dailyAvg)} حركة (${formatNumber(uniqueDates.size)} يوم عمل)`;
         }
 
-        // --- إدارة القوائم المنسدلة متعددة الاختيارات ---
+        // --- القوائم المنسدلة متعددة الاختيارات ---
         function toggleMultiSelect(e) {
             e.stopPropagation();
             document.getElementById('benfMultiSelectDropdown').classList.add('hidden');
@@ -1676,7 +2142,7 @@
             const action = actionBtn.dataset.action;
             if (action === 'edit-txn') initiateEdit(actionBtn.dataset.id);
             else if (action === 'delete-txn') deleteRecord(actionBtn.dataset.id);
-            else if (action === 'delete-user') deleteUser(actionBtn.dataset.id);
+            else if (action === 'toggle-user-active') toggleUserActive(actionBtn.dataset.uid, actionBtn.dataset.next === 'true');
             else if (action === 'delete-setting') deleteSetting(actionBtn.dataset.key, Number(actionBtn.dataset.index));
         });
 
@@ -1921,7 +2387,7 @@
             }
         }
 
-        // --- حفظ فردي ذري + عدّاد رقم معاملة ذري (المرحلة 2) ---
+        // --- حفظ فردي ذري + عداد تسلسلي ذري ---
         async function saveData(e) {
             e.preventDefault();
             if (isSavingData) return;
@@ -1954,7 +2420,6 @@
 
                 let data = JSON.parse(localStorage.getItem('fuelData')) || [];
 
-                // التدقيق الذكي: الوحدة + الحمولة الشاذة + منع التكرار
                 const warnings = evaluateEntryAnomalies(typeVal, unitVal, qtyVal, trucksVal);
                 if (!editingId) {
                     const dupRecord = data.find(r =>
@@ -2014,7 +2479,6 @@
                     };
                     if (notesVal) newRecord.notes = notesVal;
 
-                    // كتابة السجلين معاً في عملية ذرية واحدة دون لمس أي سجل آخر في قاعدة البيانات
                     const saved = await atomicCloudUpdate({
                         [`fuelData/${oldFbKey}`]: updatedOld,
                         [`fuelData/${newKey}`]: newRecord
@@ -2026,7 +2490,6 @@
                     }
                 } else {
                     submitBtn.textContent = 'جاري حجز الرقم والحفظ...';
-                    // حجز رقم تسلسلي فريد ذرياً عبر runTransaction
                     const nextSerial = await allocateNextSerialNumber();
                     const newId = `${Date.now()}_${Math.floor(Math.random() * 1000)}`;
                     const newKey = generateRecordKey(newId);
@@ -2046,7 +2509,6 @@
                     };
                     if (notesVal) newRecord.notes = notesVal;
 
-                    // إضافة السجل الجديد فقط تحت مفتاحه الفريد دون إعادة كتابة المصفوفة
                     const saved = await atomicCloudUpdate({
                         [`fuelData/${newKey}`]: newRecord
                     });
@@ -2067,7 +2529,6 @@
             }
         }
 
-        // استيراد آمن لملف الإكسل بحفظ فردي ذري وعدّاد تسلسلي ذري
         async function importExcelFile(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -2243,7 +2704,6 @@
                 actionTime: formatDateTimeEn()
             };
 
-            // تحديث هذا السجل فقط بدون المساس بباقي السجلات
             const saved = await atomicCloudUpdate({
                 [`fuelData/${fbKey}`]: deletedCopy
             });
@@ -2542,7 +3002,7 @@
             return toEnglishDigits("تقرير_كميات_" + periodStr);
         }
 
-        // --- بناء ملف Excel بأرقام إنجليزية حقيقية قابلة للجمع (SUM) وتنسيق عربي كامل ---
+        // --- بناء ملف Excel بأرقام إنجليزية حقيقية قابلة للجمع ---
         function buildStyledExcelWorkbook() {
             updateExportFooter();
             const periodText = toEnglishDigits(document.getElementById('reportPeriodDisplay').innerText);
@@ -2746,7 +3206,6 @@
 
                     if (baseStyle) {
                         const key = `${R}:${C}`;
-                        // استخدام [$-en-US] لإجبار Excel على إظهار الأرقام بالإنجليزية (0-9) حتى على الأنظمة العربية
                         if (trucksRows.has(key)) {
                             ws[cellRef].s = { ...baseStyle, numFmt: '[$-en-US]#,##0" شاحنة"' };
                         } else if (qtyUnitByRow[key]) {
@@ -2822,7 +3281,7 @@
             }
         }
 
-        // --- محرك PDF احترافي بأرقام إنجليزية كاملة وتكرار للعناوين بدون قص أو إزاحة ---
+        // --- محرك PDF احترافي بأرقام إنجليزية كاملة ---
         function buildPdfPagesList() {
             updateExportFooter();
             const filteredData = getFilteredReportData();
