@@ -3,14 +3,36 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1d4ed8">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="المحروقات">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/png" href="./icon-192.png">
+    <link rel="apple-touch-icon" href="./icon-192.png">
     <title>تطبيق إدارة المحروقات</title>
+
+    <!-- تحميل الخط العربي بشكل متوازٍ بدون إبطاء العرض -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+
     <script src="https://cdn.tailwindcss.com"></script>
 
     <!-- ملاحظة: مكتبات Excel و PDF تُحمّل تلقائياً عند الطلب فقط (Lazy Loading) لتسريع فتح التطبيق -->
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getDatabase, ref, set, get, child } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+        import {
+            getDatabase,
+            ref,
+            set,
+            get,
+            child,
+            update,
+            onValue,
+            runTransaction
+        } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
         import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
         const firebaseConfig = {
@@ -34,6 +56,9 @@
         window.fbSet = set;
         window.fbGet = get;
         window.fbChild = child;
+        window.fbUpdate = update;
+        window.fbOnValue = onValue;
+        window.fbRunTransaction = runTransaction;
 
         let authPromise = null;
         window.ensureFirebaseAuth = async function() {
@@ -75,8 +100,6 @@
     </script>
 
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap');
-
         * {
             box-sizing: border-box;
         }
@@ -101,12 +124,20 @@
             font-weight: 700;
         }
 
-        /* ضبط مسافات الكلمات ومنع الالتصاق في التقرير */
+        /* ضبط الأرقام الإنجليزية ومسافات الكلمات ومنع الالتصاق في التقرير */
         #printable-report, #printable-report *,
         .pdf-page-sheet, .pdf-page-sheet * {
             letter-spacing: 0px !important;
             word-spacing: 1px !important;
             font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif !important;
+            font-variant-numeric: lining-nums tabular-nums;
+        }
+
+        .en-num {
+            unicode-bidi: isolate;
+            direction: ltr;
+            display: inline-block;
+            font-variant-numeric: lining-nums tabular-nums;
         }
 
         #printable-report th, #printable-report td {
@@ -190,7 +221,7 @@
         </div>
     </div>
 
-    <!-- نافذة التنبيه الذكي قبل الحفظ (فحص التكرار والوحدة والحمولة الشاذة) -->
+    <!-- نافذة التنبيه الذكي قبل الحفظ -->
     <div id="smartWarnModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print">
         <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-amber-200">
             <div class="flex items-center gap-2 mb-3">
@@ -212,15 +243,19 @@
     <header class="bg-gradient-to-l from-blue-700 to-blue-600 text-white shadow-lg sticky top-0 z-30 no-print">
         <div class="max-w-4xl mx-auto px-4 py-3 flex justify-between items-center gap-2">
             <div class="flex items-center gap-2 min-w-0">
-                <span id="syncDot" class="w-2.5 h-2.5 bg-amber-300 rounded-full shrink-0" title="حالة الاتصال السحابي"></span>
+                <span id="syncDot" class="w-2.5 h-2.5 bg-amber-300 rounded-full shrink-0" title="حالة التزامن اللحظي"></span>
                 <div class="min-w-0">
                     <h1 class="text-base md:text-lg font-bold truncate">إدارة المحروقات (سحابي)</h1>
                     <div id="syncStatusText" class="text-[10px] text-blue-100 leading-tight">جاري المزامنة...</div>
                 </div>
             </div>
-            <div id="userInfo" class="hidden text-xs md:text-sm items-center gap-2 shrink-0" style="display: none;">
-                <span id="userNameDisplay" class="bg-blue-800/60 px-3 py-1 rounded-full font-semibold max-w-[140px] md:max-w-xs truncate"></span>
-                <button type="button" onclick="logout()" class="bg-red-500 hover:bg-red-600 active:scale-95 transition px-3 py-1.5 rounded-lg font-bold shadow-sm">خروج</button>
+            <div class="flex items-center gap-2 shrink-0">
+                <!-- زر تثبيت التطبيق PWA يظهر تلقائياً عند دعم المتصفح -->
+                <button type="button" id="pwaInstallBtn" onclick="installPwaApp()" class="hidden bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg shadow-sm transition">📲 تثبيت</button>
+                <div id="userInfo" class="hidden text-xs md:text-sm items-center gap-2" style="display: none;">
+                    <span id="userNameDisplay" class="bg-blue-800/60 px-3 py-1 rounded-full font-semibold max-w-[130px] md:max-w-xs truncate"></span>
+                    <button type="button" onclick="logout()" class="bg-red-500 hover:bg-red-600 active:scale-95 transition px-3 py-1.5 rounded-lg font-bold shadow-sm">خروج</button>
+                </div>
             </div>
         </div>
     </header>
@@ -315,7 +350,7 @@
             <!-- تبويب التقارير -->
             <div id="report-tab" class="hidden" style="display: none;">
 
-                <!-- لوحة المؤشرات السريعة (Dashboard) - للعرض فقط ولا تظهر في الطباعة أو PDF -->
+                <!-- لوحة المؤشرات السريعة (Dashboard) -->
                 <div class="mb-4 no-print">
                     <div class="flex justify-between items-center mb-2 px-1">
                         <span id="dashboardMonthLabel" class="text-xs font-bold text-slate-600">ملخص الأداء الشهري</span>
@@ -390,7 +425,6 @@
                         </div>
                     </div>
 
-                    <!-- خيارات إضافية مرنة للتقرير (تحافظ على الشكل الكلاسيكي عند عدم تفعيلها) -->
                     <div class="flex flex-wrap items-center gap-4 mb-3 px-2 py-2 bg-slate-50 rounded-xl border border-slate-200 text-xs">
                         <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
                             <input type="checkbox" id="optShowBenfSummary" onchange="renderCurrentReportView()" class="w-4 h-4 accent-blue-600 rounded">
@@ -427,7 +461,6 @@
                     <div class="mb-6">
                         <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
                             <h3 class="font-bold text-sm text-gray-700 avoid-break">تفاصيل الحركات</h3>
-                            <!-- شريط التحكم بترقيم الصفحات على الشاشة فقط -->
                             <div id="paginationBarTop" class="flex items-center gap-2 text-xs no-print">
                                 <span id="paginationInfo" class="text-slate-500 font-semibold"></span>
                                 <select id="pageSizeSelect" onchange="onPageSizeChange()" class="border border-slate-300 rounded-lg px-2 py-1 text-xs bg-slate-50 font-semibold">
@@ -454,7 +487,6 @@
                                 <tbody id="reportTableBody"></tbody>
                             </table>
                         </div>
-                        <!-- أزرار التنقل بين صفحات الجدول على الشاشة -->
                         <div id="paginationControls" class="hidden flex justify-center items-center gap-2 mt-3 no-print">
                             <button type="button" id="btnPrevPage" onclick="changeReportPage(-1)" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-bold disabled:opacity-40">السابق</button>
                             <span id="pageNumberBadge" class="text-xs font-bold text-slate-700 px-2"></span>
@@ -534,7 +566,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h2 class="text-sm font-bold text-blue-950 mb-0.5">🛡️ النسخ الاحتياطي والاستعادة الكاملة (JSON)</h2>
-                            <p class="text-[11px] text-blue-800">احفظ نسخة كاملة من جميع بيانات السحابة على جهازك قبل أي تطوير مستقبلي</p>
+                            <p class="text-[11px] text-blue-800">احفظ نسخة كاملة من جميع بيانات السحابة على جهازك في أي وقت</p>
                         </div>
                         <div class="flex gap-2 shrink-0">
                             <button type="button" onclick="exportJsonBackup()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-sm">تنزيل نسخة احتياطية</button>
@@ -560,7 +592,7 @@
                 <div class="bg-emerald-50 p-4 rounded-2xl shadow-sm mb-4 border border-emerald-200 flex items-center justify-between gap-2">
                     <div>
                         <h2 class="text-sm font-bold text-emerald-950 mb-0.5">استيراد بيانات من ملف Excel</h2>
-                        <p class="text-[11px] text-emerald-700">يدمج السجلات الجديدة فقط ويمنع تكرار أي معاملة موجودة مسبقاً</p>
+                        <p class="text-[11px] text-emerald-700">يدمج السجلات الجديدة فقط بحفظ فردي آمن ويمنع تكرار أي معاملة موجودة</p>
                     </div>
                     <input type="file" id="excelFileImporter" accept=".xlsx, .xls" class="hidden" onchange="importExcelFile(event)">
                     <button type="button" onclick="document.getElementById('excelFileImporter').click()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow shrink-0">رفع ملف Excel</button>
@@ -619,15 +651,108 @@
 
     <script>
         let currentUser = null;
-        let lastCloudSyncAt = 0;
         let isSavingData = false;
         let toastTimer = null;
         let searchDebounceTimer = null;
         let currentReportPage = 1;
         let reportPageSize = 50;
         let savedPageSizeBeforePrint = null;
+        let activeTabId = 'input-tab';
+        let realtimeListenersAttached = false;
+        let deferredPwaPrompt = null;
 
-        // --- محمّل كسول للمكتبات الثقيلة (Lazy Loading) لتسريع فتح التطبيق ---
+        // خريطة تربط معرف كل معاملة (item.id) بمفتاحها الفعلي في Firebase RTDB (يدعم المفاتيح القديمة الرقمية 0..167 والجديدة txn_...)
+        const fuelKeyById = new Map();
+
+        // --- تحويل وتوحيد جميع الأرقام إلى الأرقام الإنجليزية (0-9) في كامل التقارير والواجهة ---
+        function toEnglishDigits(input) {
+            return String(input ?? '')
+                .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+                .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
+        }
+
+        function formatNumber(num) {
+            if (num === undefined || num === null || isNaN(num)) return "0";
+            return toEnglishDigits(Number(num).toLocaleString('en-US'));
+        }
+
+        function formatDateTimeEn(dateObj = new Date()) {
+            const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            let h = d.getHours();
+            const min = String(d.getMinutes()).padStart(2, '0');
+            const sec = String(d.getSeconds()).padStart(2, '0');
+            const period = h >= 12 ? 'م' : 'ص';
+            const h12 = String(h % 12 || 12).padStart(2, '0');
+            return `${y}-${m}-${day} | ${h12}:${min}:${sec} ${period}`;
+        }
+
+        function formatTimeShortEn(dateObj = new Date()) {
+            const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
+            const h = String(d.getHours()).padStart(2, '0');
+            const min = String(d.getMinutes()).padStart(2, '0');
+            return `${h}:${min}`;
+        }
+
+        function getTodayString() {
+            const d = new Date();
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // تنسيق النص مع ضمان الأرقام الإنجليزية مع حماية XSS
+        function escapeEnHtml(str) {
+            return escapeHtml(toEnglishDigits(str));
+        }
+
+        // --- تسجيل Service Worker ودعم تثبيت PWA ---
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch((err) => {
+                    console.warn('SW registration skipped:', err);
+                });
+            });
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPwaPrompt = e;
+            const btn = document.getElementById('pwaInstallBtn');
+            if (btn) btn.classList.remove('hidden');
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredPwaPrompt = null;
+            const btn = document.getElementById('pwaInstallBtn');
+            if (btn) btn.classList.add('hidden');
+            showToast('تم تثبيت التطبيق على جهازك بنجاح');
+        });
+
+        async function installPwaApp() {
+            if (!deferredPwaPrompt) return;
+            deferredPwaPrompt.prompt();
+            try {
+                await deferredPwaPrompt.userChoice;
+            } catch (_) {}
+            deferredPwaPrompt = null;
+            const btn = document.getElementById('pwaInstallBtn');
+            if (btn) btn.classList.add('hidden');
+        }
+
+        // --- محمّل كسول للمكتبات الثقيلة (Lazy Loading) ---
         const scriptLoadCache = {};
         function loadScriptOnce(src, checkReady) {
             if (checkReady()) return Promise.resolve();
@@ -677,7 +802,7 @@
             const box = document.getElementById('toastBox');
             if (!box) return;
             clearTimeout(toastTimer);
-            box.textContent = message;
+            box.textContent = toEnglishDigits(message);
             box.className = 'fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-xl shadow-xl text-white text-xs md:text-sm font-bold no-print ' +
                 (type === 'error' ? 'bg-red-600' : type === 'info' ? 'bg-blue-600' : 'bg-emerald-600');
             toastTimer = setTimeout(() => {
@@ -693,31 +818,9 @@
                     (state === 'ok' ? 'bg-emerald-400' : state === 'error' ? 'bg-red-400' : 'bg-amber-300 animate-pulse');
             }
             if (label) {
-                label.textContent = text;
+                label.textContent = toEnglishDigits(text);
             }
         };
-
-        function formatNumber(num) {
-            if (num === undefined || num === null || isNaN(num)) return "0";
-            return Number(num).toLocaleString('en-US');
-        }
-
-        function getTodayString() {
-            const d = new Date();
-            const year = d.getFullYear();
-            const month = String(d.getMonth() + 1).padStart(2, '0');
-            const day = String(d.getDate()).padStart(2, '0');
-            return `${year}-${month}-${day}`;
-        }
-
-        function escapeHtml(str) {
-            return String(str ?? '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
 
         function isGasType(typeStr) {
             const s = String(typeStr || '');
@@ -790,7 +893,7 @@
                 const proceedBtn = document.getElementById('smartWarnProceedBtn');
 
                 titleEl.textContent = title;
-                list.innerHTML = warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('');
+                list.innerHTML = warnings.map(w => `<li>${escapeEnHtml(w)}</li>`).join('');
                 modal.classList.remove('hidden');
 
                 function cleanup(result) {
@@ -813,7 +916,7 @@
                     return `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`;
                 }
             }
-            const s = String(val).trim();
+            const s = toEnglishDigits(String(val).trim());
             const dmy = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
             if (dmy) {
                 return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
@@ -835,7 +938,7 @@
                 const cancelBtn = document.getElementById('adminPassCancelBtn');
 
                 titleEl.textContent = title;
-                descEl.textContent = desc;
+                descEl.textContent = toEnglishDigits(desc);
                 input.value = '';
                 modal.classList.remove('hidden');
                 setTimeout(() => input.focus(), 50);
@@ -871,22 +974,81 @@
             });
         }
 
+        // --- طبقة السحابة المطوّرة (المرحلة 2): حفظ فردي ذري + عداد تسلسلي ذري + تحديث لحظي onValue ---
+        function ingestFuelDataSnapshot(rawVal) {
+            fuelKeyById.clear();
+            const list = [];
+            if (rawVal && typeof rawVal === 'object') {
+                Object.entries(rawVal).forEach(([fbKey, item]) => {
+                    if (!item || typeof item !== 'object') return;
+                    const recId = String(item.id || fbKey);
+                    fuelKeyById.set(recId, fbKey);
+                    list.push(item);
+                });
+            }
+            localStorage.setItem('fuelData', JSON.stringify(list));
+            return list;
+        }
+
+        function getCurrentMaxSerial() {
+            const data = JSON.parse(localStorage.getItem('fuelData')) || [];
+            return data.reduce((max, r) => {
+                if (!r) return max;
+                const s = Number(r.serialNo) || 0;
+                return s > max ? s : max;
+            }, 0);
+        }
+
+        // حجز رقم معاملة فريد ذرياً عبر Firebase runTransaction (يمنع تكرار الأرقام نهائياً حتى مع تعدد المستخدمين)
+        async function allocateNextSerialNumber() {
+            await window.ensureFirebaseAuth();
+            const localMax = getCurrentMaxSerial();
+            const counterRef = window.fbRef(window.fbDb, 'counters/lastSerial');
+            const txResult = await window.fbRunTransaction(counterRef, (currentVal) => {
+                const serverVal = Number(currentVal) || 0;
+                return Math.max(serverVal, localMax) + 1;
+            });
+            return Number(txResult.snapshot.val());
+        }
+
+        function generateRecordKey(recordId) {
+            return `txn_${String(recordId).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+        }
+
+        // تحديث مسارات متعددة في عملية ذرية واحدة بدون لمس باقي سجلات fuelData
+        async function atomicCloudUpdate(updatesObj) {
+            if (!window.fbDb) return false;
+            try {
+                await window.ensureFirebaseAuth();
+                window.setSyncStatus('syncing', 'جاري الحفظ...');
+                await window.fbUpdate(window.fbRef(window.fbDb), updatesObj);
+                window.setSyncStatus('ok', `متصل لحظياً • ${formatTimeShortEn()}`);
+                return true;
+            } catch (e) {
+                console.error("atomicCloudUpdate error:", e);
+                window.setSyncStatus('error', 'فشل الحفظ');
+                alert("تعذر الحفظ في السحابة. تأكد من الاتصال بالإنترنت وصلاحيات Firebase.");
+                return false;
+            }
+        }
+
         async function getCloudData(path) {
-            if (!window.fbDb) return { ok: false, exists: false, data: null };
+            if (!window.fbDb) return { ok: false, exists: false, data: null, raw: null };
             try {
                 if (typeof window.ensureFirebaseAuth === 'function') {
                     await window.ensureFirebaseAuth();
                 }
                 const snapshot = await window.fbGet(window.fbChild(window.fbRef(window.fbDb), path));
-                if (!snapshot.exists()) return { ok: true, exists: false, data: null };
-                let val = snapshot.val();
+                if (!snapshot.exists()) return { ok: true, exists: false, data: null, raw: null };
+                const raw = snapshot.val();
+                let val = raw;
                 if (val && typeof val === 'object' && !Array.isArray(val)) {
                     val = Object.values(val);
                 }
-                return { ok: true, exists: true, data: val };
+                return { ok: true, exists: true, data: val, raw: raw };
             } catch (e) {
                 console.error("getCloudData error:", path, e);
-                return { ok: false, exists: false, data: null, error: e };
+                return { ok: false, exists: false, data: null, raw: null, error: e };
             }
         }
 
@@ -898,8 +1060,7 @@
                 }
                 window.setSyncStatus('syncing', 'جاري الحفظ...');
                 await window.fbSet(window.fbRef(window.fbDb, path), data);
-                lastCloudSyncAt = Date.now();
-                window.setSyncStatus('ok', 'متصل ومحدّث');
+                window.setSyncStatus('ok', `متصل لحظياً • ${formatTimeShortEn()}`);
                 return true;
             } catch (e) {
                 console.error("saveCloudData error:", path, e);
@@ -909,11 +1070,7 @@
             }
         }
 
-        // قراءة آمنة من السحابة فقط — لا تكتب فوق بيانات Firebase مطلقاً
-        async function loadCloudToLocal(force = false) {
-            if (!force && lastCloudSyncAt && (Date.now() - lastCloudSyncAt < 15000)) {
-                return true;
-            }
+        async function loadCloudToLocal() {
             window.setSyncStatus('syncing', 'جاري المزامنة...');
             const [resUsers, resFuelTypes, resBenfs, resFuelData] = await Promise.all([
                 getCloudData('appUsers'),
@@ -939,22 +1096,87 @@
                 localStorage.setItem('beneficiaries', JSON.stringify(uniqueBenfs));
             }
 
-            if (resFuelData.ok && resFuelData.exists && Array.isArray(resFuelData.data)) {
-                localStorage.setItem('fuelData', JSON.stringify(resFuelData.data.filter(Boolean)));
+            if (resFuelData.ok && resFuelData.exists) {
+                ingestFuelDataSnapshot(resFuelData.raw);
             }
 
             if (allOk) {
-                lastCloudSyncAt = Date.now();
-                const t = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
-                window.setSyncStatus('ok', `متصل • آخر تحديث ${t}`);
+                window.setSyncStatus('ok', `متصل لحظياً • ${formatTimeShortEn()}`);
             } else {
                 window.setSyncStatus('error', 'تعذر المزامنة');
             }
             return allOk;
         }
 
+        // تفعيل الاستماع اللحظي (onValue) لتحديث البيانات فورياً على الحاسوب والهاتف دون إعادة تحميل
+        function attachRealtimeListeners() {
+            if (realtimeListenersAttached || !window.fbDb || typeof window.fbOnValue !== 'function') return;
+            realtimeListenersAttached = true;
+
+            window.fbOnValue(window.fbRef(window.fbDb, 'fuelData'), (snapshot) => {
+                if (snapshot.exists()) {
+                    ingestFuelDataSnapshot(snapshot.val());
+                } else {
+                    fuelKeyById.clear();
+                    localStorage.setItem('fuelData', JSON.stringify([]));
+                }
+                window.setSyncStatus('ok', `متصل لحظياً • ${formatTimeShortEn()}`);
+                if (!currentUser) return;
+                if (activeTabId === 'report-tab') {
+                    renderCurrentReportView();
+                } else if (activeTabId === 'audit-tab') {
+                    generateAuditReport(true);
+                }
+            }, (err) => {
+                console.error('Realtime fuelData error:', err);
+                window.setSyncStatus('error', 'انقطع التزامن');
+            });
+
+            window.fbOnValue(window.fbRef(window.fbDb, 'appUsers'), (snapshot) => {
+                if (!snapshot.exists()) return;
+                let val = snapshot.val();
+                if (val && typeof val === 'object' && !Array.isArray(val)) val = Object.values(val);
+                if (Array.isArray(val) && val.length > 0) {
+                    const uniqueUsers = Array.from(new Map(val.filter(Boolean).map(u => [String(u.id), u])).values());
+                    localStorage.setItem('appUsers', JSON.stringify(uniqueUsers));
+                    if (currentUser && activeTabId === 'settings-tab' && currentUser.role === 'admin') {
+                        renderUsersTable();
+                    }
+                }
+            });
+
+            window.fbOnValue(window.fbRef(window.fbDb, 'beneficiaries'), (snapshot) => {
+                if (!snapshot.exists()) return;
+                let val = snapshot.val();
+                if (val && typeof val === 'object' && !Array.isArray(val)) val = Object.values(val);
+                if (Array.isArray(val) && val.length > 0) {
+                    const uniqueBenfs = [...new Set(val.filter(Boolean))];
+                    localStorage.setItem('beneficiaries', JSON.stringify(uniqueBenfs));
+                    if (currentUser) {
+                        updateSelectOptions(true);
+                        if (activeTabId === 'settings-tab') renderSettingsList('beneficiaries', 'beneficiariesList');
+                    }
+                }
+            });
+
+            window.fbOnValue(window.fbRef(window.fbDb, 'fuelTypes'), (snapshot) => {
+                if (!snapshot.exists()) return;
+                let val = snapshot.val();
+                if (val && typeof val === 'object' && !Array.isArray(val)) val = Object.values(val);
+                if (Array.isArray(val) && val.length > 0) {
+                    const uniqueTypes = [...new Set(val.filter(Boolean))];
+                    localStorage.setItem('fuelTypes', JSON.stringify(uniqueTypes));
+                    if (currentUser) {
+                        updateSelectOptions(true);
+                        if (activeTabId === 'settings-tab') renderSettingsList('fuelTypes', 'fuelTypesList');
+                    }
+                }
+            });
+        }
+
         window.initCloudSystem = async function() {
-            await loadCloudToLocal(true);
+            await loadCloudToLocal();
+            attachRealtimeListeners();
 
             document.getElementById('dateInput').value = getTodayString();
             document.getElementById('trucksInput').value = "1";
@@ -992,12 +1214,13 @@
             btn.disabled = true;
             btn.textContent = 'جاري التحقق...';
             try {
-                await loadCloudToLocal(true);
-                const id = document.getElementById('loginId').value.trim();
+                await loadCloudToLocal();
+                attachRealtimeListeners();
+                const id = toEnglishDigits(document.getElementById('loginId').value.trim());
                 const pass = document.getElementById('loginPass').value;
                 const users = JSON.parse(localStorage.getItem('appUsers')) || [];
 
-                const user = users.find(u => String(u.id) === id && u.pass === pass);
+                const user = users.find(u => toEnglishDigits(String(u.id)) === id && u.pass === pass);
 
                 if (user) {
                     currentUser = user;
@@ -1088,7 +1311,7 @@
 
             tbody.innerHTML = users.map(u => `
                 <tr>
-                    <td class="border p-1.5">${escapeHtml(u.id)}</td>
+                    <td class="border p-1.5">${escapeEnHtml(u.id)}</td>
                     <td class="border p-1.5 font-semibold">${escapeHtml(u.name)}</td>
                     <td class="border p-1.5">${u.role === 'admin' ? 'مدير' : (u.role === 'entry' ? 'مدخل' : 'مستعرض')}</td>
                     <td class="border p-1.5">
@@ -1101,14 +1324,14 @@
         }
 
         async function addUser() {
-            const id = document.getElementById('newUserId').value.trim();
+            const id = toEnglishDigits(document.getElementById('newUserId').value.trim());
             const name = document.getElementById('newUserName').value.trim();
             const pass = document.getElementById('newUserPass').value;
             const role = document.getElementById('newUserRole').value;
 
             if (!id || !name || !pass) return showToast('أكمل جميع بيانات المستخدم', 'error');
 
-            const synced = await loadCloudToLocal(true);
+            const synced = await loadCloudToLocal();
             if (!synced) return alert('تعذر الاتصال بالسحابة، لا يمكن إضافة المستخدم حالياً.');
 
             let users = JSON.parse(localStorage.getItem('appUsers')) || [];
@@ -1129,7 +1352,7 @@
 
         async function deleteUser(id) {
             if (!confirm("تأكيد حذف المستخدم؟")) return;
-            const synced = await loadCloudToLocal(true);
+            const synced = await loadCloudToLocal();
             if (!synced) return alert('تعذر الاتصال بالسحابة، لا يمكن تنفيذ الحذف حالياً.');
 
             let users = JSON.parse(localStorage.getItem('appUsers')) || [];
@@ -1144,7 +1367,7 @@
         }
 
         async function switchTab(tabId) {
-            await loadCloudToLocal(false);
+            activeTabId = tabId;
             ['input-tab', 'report-tab', 'audit-tab', 'settings-tab'].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) {
@@ -1171,7 +1394,7 @@
 
             if (tabId === 'report-tab') {
                 updateSelectOptions(true);
-                generateReport(true);
+                renderCurrentReportView();
             }
             if (tabId === 'audit-tab') generateAuditReport(true);
             if (tabId === 'settings-tab') {
@@ -1185,13 +1408,13 @@
 
         // --- النسخ الاحتياطي والاستعادة الكاملة (JSON) ---
         async function exportJsonBackup() {
-            const synced = await loadCloudToLocal(true);
+            const synced = await loadCloudToLocal();
             if (!synced) {
                 if (!confirm('تعذر تحديث السحابة الآن. هل تريد تنزيل نسخة من البيانات المحفوظة محلياً؟')) return;
             }
             const payload = {
                 app: 'fuel-app',
-                version: 'phase1',
+                version: 'phase2',
                 exportedAt: new Date().toISOString(),
                 exportedBy: currentUser ? currentUser.name : 'unknown',
                 data: {
@@ -1212,7 +1435,7 @@
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
-            showToast(`تم تنزيل النسخة الاحتياطية (${payload.data.fuelData.length} سجل)`);
+            showToast(`تم تنزيل النسخة الاحتياطية (${formatNumber(payload.data.fuelData.length)} سجل)`);
         }
 
         async function restoreJsonBackup(event) {
@@ -1230,7 +1453,7 @@
 
                     const okPass = await verifyAdminPassword(
                         'تأكيد استعادة النسخة الاحتياطية',
-                        `سيتم استبدال بيانات السحابة بهذه النسخة (${d.fuelData.length} حركة، ${d.beneficiaries.length} جهة، ${d.fuelTypes.length} صنف). أدخل كلمة مرور المدير:`
+                        `سيتم استبدال بيانات السحابة بهذه النسخة (${formatNumber(d.fuelData.length)} حركة، ${formatNumber(d.beneficiaries.length)} جهة، ${formatNumber(d.fuelTypes.length)} صنف). أدخل كلمة مرور المدير:`
                     );
                     if (!okPass) {
                         event.target.value = '';
@@ -1242,16 +1465,15 @@
                         return;
                     }
 
+                    const maxSerial = d.fuelData.reduce((m, r) => Math.max(m, Number(r && r.serialNo) || 0), 0);
                     const ok1 = await saveCloudData('appUsers', d.appUsers);
                     const ok2 = await saveCloudData('beneficiaries', d.beneficiaries);
                     const ok3 = await saveCloudData('fuelTypes', d.fuelTypes);
                     const ok4 = await saveCloudData('fuelData', d.fuelData);
+                    await saveCloudData('counters/lastSerial', maxSerial);
 
                     if (ok1 && ok2 && ok3 && ok4) {
-                        localStorage.setItem('appUsers', JSON.stringify(d.appUsers));
-                        localStorage.setItem('beneficiaries', JSON.stringify(d.beneficiaries));
-                        localStorage.setItem('fuelTypes', JSON.stringify(d.fuelTypes));
-                        localStorage.setItem('fuelData', JSON.stringify(d.fuelData));
+                        await loadCloudToLocal();
                         renderUsersTable();
                         renderSettingsList('fuelTypes', 'fuelTypesList');
                         renderSettingsList('beneficiaries', 'beneficiariesList');
@@ -1270,7 +1492,7 @@
 
         // --- أداة فحص سلامة البيانات الحالية (للقراءة فقط) ---
         async function runDataQualityAudit() {
-            await loadCloudToLocal(true);
+            await loadCloudToLocal();
             const data = (JSON.parse(localStorage.getItem('fuelData')) || []).filter(r => r && !r.isDeleted);
             const container = document.getElementById('dataQualityResults');
             if (!container) return;
@@ -1281,7 +1503,7 @@
             const outlierIssues = [];
 
             data.forEach(item => {
-                const sKey = String(item.serialNo ?? '');
+                const sKey = toEnglishDigits(String(item.serialNo ?? ''));
                 if (sKey) {
                     if (!dupSerialMap[sKey]) dupSerialMap[sKey] = [];
                     dupSerialMap[sKey].push(item);
@@ -1311,14 +1533,14 @@
 
             let html = '';
             if (dupSerialGroups.length === 0 && exactDupGroups.length === 0 && unitIssues.length === 0 && outlierIssues.length === 0) {
-                html = `<div class="bg-emerald-100 text-emerald-900 p-3 rounded-xl font-bold">✓ جميع السجلات (${data.length} حركة) سليمة ولا توجد أي ملاحظات أو شذوذ.</div>`;
+                html = `<div class="bg-emerald-100 text-emerald-900 p-3 rounded-xl font-bold">✓ جميع السجلات (${formatNumber(data.length)} حركة) سليمة ولا توجد أي ملاحظات أو شذوذ.</div>`;
             } else {
                 if (unitIssues.length > 0) {
                     html += `<div class="bg-white p-3 rounded-xl border border-amber-200">
-                        <div class="font-bold text-amber-900 mb-1.5">وحدات قياس غير مطابقة للصنف (${unitIssues.length}):</div>
+                        <div class="font-bold text-amber-900 mb-1.5">وحدات قياس غير مطابقة للصنف (${formatNumber(unitIssues.length)}):</div>
                         <ul class="space-y-1">${unitIssues.map(r => `
                             <li class="flex justify-between items-center gap-2 py-1 border-b border-slate-100 last:border-0">
-                                <span>معاملة <b>#${escapeHtml(r.serialNo)}</b> (${escapeHtml(r.date)}) — ${escapeHtml(r.type)}: <b>${formatNumber(r.quantity)} ${escapeHtml(r.unit)}</b></span>
+                                <span>معاملة <b>#${escapeEnHtml(r.serialNo)}</b> (${escapeEnHtml(r.date)}) — ${escapeHtml(r.type)}: <b>${formatNumber(r.quantity)} ${escapeHtml(r.unit)}</b></span>
                                 <button type="button" data-action="edit-txn" data-id="${escapeHtml(r.id)}" class="text-blue-600 font-bold shrink-0 hover:underline">✏️ تعديل</button>
                             </li>
                         `).join('')}</ul>
@@ -1326,10 +1548,10 @@
                 }
                 if (outlierIssues.length > 0) {
                     html += `<div class="bg-white p-3 rounded-xl border border-amber-200">
-                        <div class="font-bold text-amber-900 mb-1.5">حمولات شاذة لكل شاحنة (${outlierIssues.length}):</div>
+                        <div class="font-bold text-amber-900 mb-1.5">حمولات شاذة لكل شاحنة (${formatNumber(outlierIssues.length)}):</div>
                         <ul class="space-y-1">${outlierIssues.map(({ item: r, perTruck }) => `
                             <li class="flex justify-between items-center gap-2 py-1 border-b border-slate-100 last:border-0">
-                                <span>معاملة <b>#${escapeHtml(r.serialNo)}</b> (${escapeHtml(r.date)} | ${escapeHtml(r.beneficiary)}): ${formatNumber(r.quantity)} ${escapeHtml(r.unit)} / ${r.trucks} شاحنة (المتوسط ${formatNumber(Math.round(perTruck))})</span>
+                                <span>معاملة <b>#${escapeEnHtml(r.serialNo)}</b> (${escapeEnHtml(r.date)} | ${escapeHtml(r.beneficiary)}): ${formatNumber(r.quantity)} ${escapeHtml(r.unit)} / ${formatNumber(r.trucks)} شاحنة (المتوسط ${formatNumber(Math.round(perTruck))})</span>
                                 <button type="button" data-action="edit-txn" data-id="${escapeHtml(r.id)}" class="text-blue-600 font-bold shrink-0 hover:underline">✏️ تعديل</button>
                             </li>
                         `).join('')}</ul>
@@ -1337,18 +1559,18 @@
                 }
                 if (exactDupGroups.length > 0) {
                     html += `<div class="bg-white p-3 rounded-xl border border-red-200">
-                        <div class="font-bold text-red-800 mb-1.5">حركات متطابقة تماماً (تكرار محتمل — ${exactDupGroups.length} مجموعات):</div>
+                        <div class="font-bold text-red-800 mb-1.5">حركات متطابقة تماماً (تكرار محتمل — ${formatNumber(exactDupGroups.length)} مجموعات):</div>
                         <ul class="space-y-1">${exactDupGroups.map(([, arr]) => `
                             <li class="py-1 border-b border-slate-100 last:border-0">
-                                أرقام المعاملات: <b>${arr.map(x => '#' + escapeHtml(x.serialNo)).join(' و ')}</b> — ${escapeHtml(arr[0].date)} | ${escapeHtml(arr[0].beneficiary)} | ${escapeHtml(arr[0].type)} | ${formatNumber(arr[0].quantity)}
+                                أرقام المعاملات: <b>${arr.map(x => '#' + escapeEnHtml(x.serialNo)).join(' و ')}</b> — ${escapeEnHtml(arr[0].date)} | ${escapeHtml(arr[0].beneficiary)} | ${escapeHtml(arr[0].type)} | ${formatNumber(arr[0].quantity)}
                             </li>
                         `).join('')}</ul>
                     </div>`;
                 }
                 if (dupSerialGroups.length > 0) {
                     html += `<div class="bg-white p-3 rounded-xl border border-slate-200">
-                        <div class="font-bold text-slate-800 mb-1.5">أرقام معاملات متسلسلة مكررة (${dupSerialGroups.length}):</div>
-                        <div class="text-slate-600">${dupSerialGroups.map(([s, arr]) => `الرقم <b>#${escapeHtml(s)}</b> (${arr.length} مرات)`).join(' • ')}</div>
+                        <div class="font-bold text-slate-800 mb-1.5">أرقام معاملات متسلسلة مكررة (${formatNumber(dupSerialGroups.length)}):</div>
+                        <div class="text-slate-600">${dupSerialGroups.map(([s, arr]) => `الرقم <b>#${escapeEnHtml(s)}</b> (${formatNumber(arr.length)} مرات)`).join(' • ')}</div>
                     </div>`;
                 }
             }
@@ -1369,17 +1591,16 @@
         function updateDashboardKPIs(filteredData) {
             const allActive = (JSON.parse(localStorage.getItem('fuelData')) || []).filter(item => item && !item.isDeleted);
 
-            // تحديد الشهر الأحدث الذي يحتوي على بيانات (الشهر الحالي أو آخر شهر مسجل)
             const todayYM = getTodayString().slice(0, 7);
-            const months = [...new Set(allActive.map(r => String(r.date || '').slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)))].sort();
+            const months = [...new Set(allActive.map(r => toEnglishDigits(String(r.date || '')).slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)))].sort();
             const targetYM = months.includes(todayYM) ? todayYM : (months[months.length - 1] || todayYM);
 
             const [y, m] = targetYM.split('-').map(Number);
             const prevDate = new Date(y, m - 2, 1);
             const prevYM = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
 
-            const curMonthData = allActive.filter(r => String(r.date || '').startsWith(targetYM));
-            const prevMonthData = allActive.filter(r => String(r.date || '').startsWith(prevYM));
+            const curMonthData = allActive.filter(r => toEnglishDigits(String(r.date || '')).startsWith(targetYM));
+            const prevMonthData = allActive.filter(r => toEnglishDigits(String(r.date || '')).startsWith(prevYM));
 
             let liquidQty = 0, liquidTrucks = 0, gasQty = 0, gasTrucks = 0;
             curMonthData.forEach(r => {
@@ -1400,7 +1621,7 @@
             document.getElementById('kpiMonthTxns').textContent = `${formatNumber(curMonthData.length)} حركة`;
             const diff = curMonthData.length - prevMonthData.length;
             const diffText = prevMonthData.length > 0
-                ? `${diff >= 0 ? '+' : ''}${diff} مقارنة بالشهر السابق (${prevMonthData.length})`
+                ? `${diff >= 0 ? '+' : ''}${formatNumber(diff)} مقارنة بالشهر السابق (${formatNumber(prevMonthData.length)})`
                 : 'لا توجد بيانات للشهر السابق';
             document.getElementById('kpiMonthDiff').textContent = diffText;
 
@@ -1410,19 +1631,18 @@
             document.getElementById('kpiMonthGas').textContent = `${formatNumber(gasQty)} طن`;
             document.getElementById('kpiMonthGasTrucks').textContent = `${formatNumber(gasTrucks)} شاحنة`;
 
-            // أعلى جهة ومتوسط يومي ضمن الفلتر الحالي
             const benfCounts = {};
             const uniqueDates = new Set();
             filteredData.forEach(r => {
                 const b = r.beneficiary || 'غير محدد';
                 benfCounts[b] = (benfCounts[b] || 0) + (parseInt(r.trucks, 10) || 1);
-                if (r.date) uniqueDates.add(r.date);
+                if (r.date) uniqueDates.add(toEnglishDigits(r.date));
             });
             const topEntry = Object.entries(benfCounts).sort((a, b) => b[1] - a[1])[0];
             document.getElementById('kpiTopBenf').textContent = topEntry ? `${topEntry[0]} (${formatNumber(topEntry[1])} شاحنة)` : '-';
 
             const dailyAvg = uniqueDates.size > 0 ? (filteredData.length / uniqueDates.size).toFixed(1) : '0';
-            document.getElementById('kpiDailyAvg').textContent = `متوسط يومي: ${dailyAvg} حركة (${uniqueDates.size} يوم عمل)`;
+            document.getElementById('kpiDailyAvg').textContent = `متوسط يومي: ${toEnglishDigits(dailyAvg)} حركة (${formatNumber(uniqueDates.size)} يوم عمل)`;
         }
 
         // --- إدارة القوائم المنسدلة متعددة الاختيارات ---
@@ -1460,7 +1680,6 @@
             else if (action === 'delete-setting') deleteSetting(actionBtn.dataset.key, Number(actionBtn.dataset.index));
         });
 
-        // ضمان طباعة كافة الصفوف عند استخدام window.print حتى لو كان ترقيم الصفحات مفعلاً على الشاشة
         window.addEventListener('beforeprint', function() {
             if (reportPageSize !== 0) {
                 savedPageSizeBeforePrint = reportPageSize;
@@ -1652,7 +1871,7 @@
         async function addSetting(key, inputId) {
             const val = document.getElementById(inputId).value.trim();
             if (!val) return;
-            const synced = await loadCloudToLocal(true);
+            const synced = await loadCloudToLocal();
             if (!synced) return alert('تعذر الاتصال بالسحابة، لا يمكن الإضافة حالياً.');
 
             let items = JSON.parse(localStorage.getItem(key)) || [];
@@ -1673,7 +1892,7 @@
         }
 
         async function deleteSetting(key, i) {
-            const synced = await loadCloudToLocal(true);
+            const synced = await loadCloudToLocal();
             if (!synced) return alert('تعذر الاتصال بالسحابة، لا يمكن الحذف حالياً.');
 
             let items = [...new Set(JSON.parse(localStorage.getItem(key)) || [])];
@@ -1682,8 +1901,8 @@
 
             let fuelData = JSON.parse(localStorage.getItem('fuelData')) || [];
             let isUsed = (key === 'fuelTypes')
-                ? fuelData.some(record => record.type === itemToDelete)
-                : fuelData.some(record => record.beneficiary === itemToDelete);
+                ? fuelData.some(record => record && record.type === itemToDelete)
+                : fuelData.some(record => record && record.beneficiary === itemToDelete);
 
             if (isUsed) {
                 alert("لا يمكن حذف هذا العنصر لارتباطه بمعاملات سابقة أو حالية مسجلة في قاعدة البيانات.");
@@ -1702,11 +1921,12 @@
             }
         }
 
+        // --- حفظ فردي ذري + عدّاد رقم معاملة ذري (المرحلة 2) ---
         async function saveData(e) {
             e.preventDefault();
             if (isSavingData) return;
 
-            const dateVal = document.getElementById('dateInput').value;
+            const dateVal = toEnglishDigits(document.getElementById('dateInput').value);
             const benfVal = document.getElementById('beneficiaryInput').value;
             const typeVal = document.getElementById('typeInput').value;
             const unitVal = document.getElementById('unitInput').value;
@@ -1726,9 +1946,9 @@
             submitBtn.textContent = 'جاري التحقق والمزامنة...';
 
             try {
-                const synced = await loadCloudToLocal(true);
+                const synced = await loadCloudToLocal();
                 if (!synced) {
-                    alert('تعذر المزامنة مع السحابة قبل الحفظ. يرجى التحقق من الإنترنت والمحاولة مرة أخرى حتى لا تتعارض البيانات.');
+                    alert('تعذر المزامنة مع السحابة قبل الحفظ. يرجى التحقق من الإنترنت والمحاولة مرة أخرى.');
                     return;
                 }
 
@@ -1739,13 +1959,13 @@
                 if (!editingId) {
                     const dupRecord = data.find(r =>
                         r && !r.isDeleted &&
-                        String(r.date).trim() === String(dateVal).trim() &&
+                        toEnglishDigits(String(r.date).trim()) === String(dateVal).trim() &&
                         String(r.beneficiary).trim() === String(benfVal).trim() &&
                         String(r.type).trim() === String(typeVal).trim() &&
                         Math.abs(Number(r.quantity) - qtyVal) < 0.01
                     );
                     if (dupRecord) {
-                        warnings.unshift(`توجد معاملة مطابقة مسجّلة مسبقاً برقم (#${dupRecord.serialNo}) بنفس التاريخ والجهة والصنف والكمية (${formatNumber(qtyVal)} ${dupRecord.unit || ''}).`);
+                        warnings.unshift(`توجد معاملة مطابقة مسجّلة مسبقاً برقم (#${toEnglishDigits(dupRecord.serialNo)}) بنفس التاريخ والجهة والصنف والكمية (${formatNumber(qtyVal)} ${dupRecord.unit || ''}).`);
                     }
                 }
 
@@ -1758,48 +1978,61 @@
                     const okPass = await verifyAdminPassword('اعتماد تعديل معاملة', 'أدخل كلمة مرور المدير لاعتماد هذا التعديل:');
                     if (!okPass) return;
 
-                    submitBtn.textContent = 'جاري الحفظ في السحابة...';
-                    const oldRecordIndex = data.findIndex(r => String(r.id) === String(editingId) && !r.isDeleted);
-                    if (oldRecordIndex > -1) {
-                        const oldRecord = data[oldRecordIndex];
+                    submitBtn.textContent = 'جاري حفظ التعديل ذرياً...';
+                    const oldRecord = data.find(r => r && String(r.id) === String(editingId) && !r.isDeleted);
+                    const oldFbKey = fuelKeyById.get(String(editingId));
 
-                        data[oldRecordIndex].isDeleted = true;
-                        data[oldRecordIndex].status = 'edited';
-                        data[oldRecordIndex].actionBy = currentUser.name;
-                        data[oldRecordIndex].actionTime = new Date().toLocaleString('ar-EG');
-                        data[oldRecordIndex].oldData = `${oldRecord.date} | ${oldRecord.beneficiary} | ${oldRecord.type} | ${formatNumber(oldRecord.trucks || 1)} شاحنات | ${formatNumber(oldRecord.quantity)} ${oldRecord.unit}${oldRecord.notes ? ' | ' + oldRecord.notes : ''}`;
-                        data[oldRecordIndex].newData = `${dateVal} | ${benfVal} | ${typeVal} | ${formatNumber(trucksVal)} شاحنات | ${formatNumber(qtyVal)} ${unitVal}${notesVal ? ' | ' + notesVal : ''}`;
-
-                        const newRecord = {
-                            id: Date.now().toString(),
-                            serialNo: oldRecord.serialNo,
-                            date: dateVal,
-                            beneficiary: benfVal,
-                            type: typeVal,
-                            trucks: trucksVal,
-                            quantity: qtyVal,
-                            unit: unitVal,
-                            addedBy: currentUser.name,
-                            isDeleted: false,
-                            status: 'active'
-                        };
-                        if (notesVal) newRecord.notes = notesVal;
-                        data.push(newRecord);
+                    if (!oldRecord || oldFbKey === undefined) {
+                        alert('لم يتم العثور على السجل المطلوب تعديله. يرجى تحديث الصفحة.');
+                        return;
                     }
-                    const saved = await saveCloudData('fuelData', data);
+
+                    const updatedOld = {
+                        ...oldRecord,
+                        isDeleted: true,
+                        status: 'edited',
+                        actionBy: currentUser.name,
+                        actionTime: formatDateTimeEn(),
+                        oldData: `${toEnglishDigits(oldRecord.date)} | ${oldRecord.beneficiary} | ${oldRecord.type} | ${formatNumber(oldRecord.trucks || 1)} شاحنات | ${formatNumber(oldRecord.quantity)} ${oldRecord.unit}${oldRecord.notes ? ' | ' + oldRecord.notes : ''}`,
+                        newData: `${dateVal} | ${benfVal} | ${typeVal} | ${formatNumber(trucksVal)} شاحنات | ${formatNumber(qtyVal)} ${unitVal}${notesVal ? ' | ' + notesVal : ''}`
+                    };
+
+                    const newId = `${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+                    const newKey = generateRecordKey(newId);
+                    const newRecord = {
+                        id: newId,
+                        serialNo: oldRecord.serialNo,
+                        date: dateVal,
+                        beneficiary: benfVal,
+                        type: typeVal,
+                        trucks: trucksVal,
+                        quantity: qtyVal,
+                        unit: unitVal,
+                        addedBy: currentUser.name,
+                        isDeleted: false,
+                        status: 'active'
+                    };
+                    if (notesVal) newRecord.notes = notesVal;
+
+                    // كتابة السجلين معاً في عملية ذرية واحدة دون لمس أي سجل آخر في قاعدة البيانات
+                    const saved = await atomicCloudUpdate({
+                        [`fuelData/${oldFbKey}`]: updatedOld,
+                        [`fuelData/${newKey}`]: newRecord
+                    });
+
                     if (saved) {
-                        localStorage.setItem('fuelData', JSON.stringify(data));
                         showToast('تم اعتماد التعديل بنجاح');
                         cancelEdit();
                     }
                 } else {
-                    submitBtn.textContent = 'جاري الحفظ في السحابة...';
-                    const activeTransactions = data.filter(r => r && !r.isDeleted);
-                    const maxSerial = activeTransactions.reduce((max, r) => Math.max(max, Number(r.serialNo) || 0), 0);
-                    const nextSerial = Math.max(activeTransactions.length + 1, maxSerial + 1);
+                    submitBtn.textContent = 'جاري حجز الرقم والحفظ...';
+                    // حجز رقم تسلسلي فريد ذرياً عبر runTransaction
+                    const nextSerial = await allocateNextSerialNumber();
+                    const newId = `${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+                    const newKey = generateRecordKey(newId);
 
                     const newRecord = {
-                        id: Date.now().toString(),
+                        id: newId,
                         serialNo: nextSerial,
                         date: dateVal,
                         beneficiary: benfVal,
@@ -1812,11 +2045,14 @@
                         status: 'active'
                     };
                     if (notesVal) newRecord.notes = notesVal;
-                    data.push(newRecord);
-                    const saved = await saveCloudData('fuelData', data);
+
+                    // إضافة السجل الجديد فقط تحت مفتاحه الفريد دون إعادة كتابة المصفوفة
+                    const saved = await atomicCloudUpdate({
+                        [`fuelData/${newKey}`]: newRecord
+                    });
+
                     if (saved) {
-                        localStorage.setItem('fuelData', JSON.stringify(data));
-                        showToast(`تم الحفظ بنجاح (معاملة رقم ${nextSerial})`);
+                        showToast(`تم الحفظ بنجاح (معاملة رقم ${formatNumber(nextSerial)})`);
                         document.getElementById('quantityInput').value = "";
                         document.getElementById('trucksInput').value = "1";
                         document.getElementById('notesInput').value = "";
@@ -1831,7 +2067,7 @@
             }
         }
 
-        // استيراد آمن لملف الإكسل يدعم الأرقام المنسّقة والنصوص وتواريخ Excel
+        // استيراد آمن لملف الإكسل بحفظ فردي ذري وعدّاد تسلسلي ذري
         async function importExcelFile(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -1846,7 +2082,7 @@
             const reader = new FileReader();
             reader.onload = async function(e) {
                 try {
-                    const synced = await loadCloudToLocal(true);
+                    const synced = await loadCloudToLocal();
                     if (!synced) {
                         event.target.value = '';
                         return alert('تعذر الاتصال بالسحابة، لا يمكن استيراد الملف حالياً.');
@@ -1860,31 +2096,31 @@
                     const fmtRows = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: false });
 
                     let existingData = JSON.parse(localStorage.getItem('fuelData')) || [];
-                    let addedCount = 0;
+                    const pendingNew = [];
 
                     for (let i = 0; i < rawRows.length; i++) {
                         let row = rawRows[i];
                         let fRow = fmtRows[i] || row;
                         if (!row || row.length < 6) continue;
 
-                        let serial = row[0];
+                        let serial = toEnglishDigits(row[0]);
                         let date = normalizeExcelDate(row[1]);
                         let beneficiary = String(row[2] || '').trim();
                         let type = String(row[3] || '').trim();
                         let trucksRaw = row[4];
                         let qtyRaw = row[5];
-                        let qtyFmt = String(fRow[5] ?? qtyRaw ?? '');
+                        let qtyFmt = toEnglishDigits(String(fRow[5] ?? qtyRaw ?? ''));
                         let notesVal = row.length >= 7 ? String(row[6] || '').trim() : '';
 
                         if (!date || !type || !beneficiary || isNaN(Number(serial))) continue;
 
                         let trucks = (typeof trucksRaw === 'number')
                             ? Math.max(1, Math.round(trucksRaw))
-                            : (parseInt(String(trucksRaw).replace(/[^0-9]/g, ''), 10) || 1);
+                            : (parseInt(toEnglishDigits(String(trucksRaw)).replace(/[^0-9]/g, ''), 10) || 1);
 
                         let cleanQty = (typeof qtyRaw === 'number')
                             ? qtyRaw
-                            : (parseFloat(String(qtyRaw).replace(/,/g, '').replace(/[^0-9.]/g, '')) || 0);
+                            : (parseFloat(toEnglishDigits(String(qtyRaw)).replace(/,/g, '').replace(/[^0-9.]/g, '')) || 0);
 
                         let unit = qtyFmt.includes('طن') ? 'طن'
                             : (qtyFmt.includes('كوب') ? 'كوب'
@@ -1892,43 +2128,49 @@
 
                         let isDuplicate = existingData.some(item =>
                             item && !item.isDeleted &&
-                            String(item.date).trim() === date &&
+                            toEnglishDigits(String(item.date).trim()) === date &&
                             String(item.beneficiary).trim() === beneficiary &&
                             String(item.type).trim() === type &&
                             Math.abs(Number(item.quantity) - cleanQty) < 0.01
+                        ) || pendingNew.some(item =>
+                            item.date === date &&
+                            item.beneficiary === beneficiary &&
+                            item.type === type &&
+                            Math.abs(item.quantity - cleanQty) < 0.01
                         );
 
                         if (!isDuplicate && cleanQty > 0) {
-                            const activeTxns = existingData.filter(r => r && !r.isDeleted);
-                            const maxSerial = activeTxns.reduce((max, r) => Math.max(max, Number(r.serialNo) || 0), 0);
-                            const newRecord = {
-                                id: `${Date.now()}_${Math.floor(Math.random() * 100000)}`,
-                                serialNo: Math.max(activeTxns.length + 1, maxSerial + 1),
-                                date: date,
-                                beneficiary: beneficiary,
-                                type: type,
-                                trucks: trucks,
-                                quantity: cleanQty,
-                                unit: unit,
+                            pendingNew.push({ date, beneficiary, type, trucks, quantity: cleanQty, unit, notes: notesVal });
+                        }
+                    }
+
+                    if (pendingNew.length > 0) {
+                        const updates = {};
+                        for (let j = 0; j < pendingNew.length; j++) {
+                            const nextSerial = await allocateNextSerialNumber();
+                            const newId = `${Date.now()}_${j}_${Math.floor(Math.random() * 10000)}`;
+                            const newKey = generateRecordKey(newId);
+                            const rec = {
+                                id: newId,
+                                serialNo: nextSerial,
+                                date: pendingNew[j].date,
+                                beneficiary: pendingNew[j].beneficiary,
+                                type: pendingNew[j].type,
+                                trucks: pendingNew[j].trucks,
+                                quantity: pendingNew[j].quantity,
+                                unit: pendingNew[j].unit,
                                 addedBy: currentUser ? currentUser.name : 'استيراد Excel',
                                 isDeleted: false,
                                 status: 'active'
                             };
-                            if (notesVal) newRecord.notes = notesVal;
-                            existingData.push(newRecord);
-                            addedCount++;
+                            if (pendingNew[j].notes) rec.notes = pendingNew[j].notes;
+                            updates[`fuelData/${newKey}`] = rec;
                         }
-                    }
-
-                    if (addedCount > 0) {
-                        const saved = await saveCloudData('fuelData', existingData);
-                        if (saved) {
-                            localStorage.setItem('fuelData', JSON.stringify(existingData));
-                        }
+                        await atomicCloudUpdate(updates);
                     }
 
                     event.target.value = '';
-                    alert(`تم فحص الملف بنجاح! تمت إضافة (${addedCount}) سجل جديد وتجاهل السجلات المكررة.`);
+                    alert(`تم فحص الملف بنجاح! تمت إضافة (${formatNumber(pendingNew.length)}) سجل جديد وتجاهل السجلات المكررة.`);
                 } catch (err) {
                     console.error(err);
                     event.target.value = '';
@@ -1944,7 +2186,7 @@
             if (!record) return;
 
             document.getElementById('editingTxnId').value = record.id;
-            document.getElementById('dateInput').value = record.date;
+            document.getElementById('dateInput').value = toEnglishDigits(record.date);
             document.getElementById('beneficiaryInput').value = record.beneficiary;
             document.getElementById('typeInput').value = record.type;
             document.getElementById('trucksInput').value = record.trucks || 1;
@@ -1952,7 +2194,7 @@
             document.getElementById('unitInput').value = record.unit || getExpectedUnitForType(record.type);
             document.getElementById('notesInput').value = record.notes || '';
 
-            document.getElementById('formTitle').innerText = "تعديل المعاملة رقم: " + (record.serialNo || '-');
+            document.getElementById('formTitle').innerText = "تعديل المعاملة رقم: " + toEnglishDigits(record.serialNo || '-');
             document.getElementById('formTitle').classList.replace('text-slate-800', 'text-red-600');
             document.getElementById('submitBtn').innerText = "تحديث واعتماد التعديل";
             document.getElementById('submitBtn').classList.replace('bg-blue-600', 'bg-red-600');
@@ -1985,29 +2227,36 @@
             const okPass = await verifyAdminPassword('تأكيد حذف معاملة', 'أدخل كلمة مرور المدير لحذف هذه المعاملة:');
             if (!okPass) return;
 
-            const synced = await loadCloudToLocal(true);
+            const synced = await loadCloudToLocal();
             if (!synced) return alert('تعذر الاتصال بالسحابة، لا يمكن الحذف حالياً.');
 
             let data = JSON.parse(localStorage.getItem('fuelData')) || [];
-            const index = data.findIndex(r => r && String(r.id) === String(txnId) && !r.isDeleted);
-            if (index > -1) {
-                data[index].isDeleted = true;
-                data[index].status = 'deleted';
-                data[index].actionBy = currentUser.name;
-                data[index].actionTime = new Date().toLocaleString('ar-EG');
-                const saved = await saveCloudData('fuelData', data);
-                if (saved) {
-                    localStorage.setItem('fuelData', JSON.stringify(data));
-                    showToast('تم حذف المعاملة ونقلها لسجل المحذوفات');
-                    generateReport(true);
-                }
+            const record = data.find(r => r && String(r.id) === String(txnId) && !r.isDeleted);
+            const fbKey = fuelKeyById.get(String(txnId));
+            if (!record || fbKey === undefined) return;
+
+            const deletedCopy = {
+                ...record,
+                isDeleted: true,
+                status: 'deleted',
+                actionBy: currentUser.name,
+                actionTime: formatDateTimeEn()
+            };
+
+            // تحديث هذا السجل فقط بدون المساس بباقي السجلات
+            const saved = await atomicCloudUpdate({
+                [`fuelData/${fbKey}`]: deletedCopy
+            });
+
+            if (saved) {
+                showToast('تم حذف المعاملة ونقلها لسجل المحذوفات');
             }
         }
 
         function getFilteredReportData() {
-            const startDate = document.getElementById('startDate').value;
-            const endDate = document.getElementById('endDate').value;
-            const searchQuery = (document.getElementById('reportSearchInput')?.value || '').trim().toLowerCase();
+            const startDate = toEnglishDigits(document.getElementById('startDate').value);
+            const endDate = toEnglishDigits(document.getElementById('endDate').value);
+            const searchQuery = toEnglishDigits((document.getElementById('reportSearchInput')?.value || '').trim()).toLowerCase();
             const selectedTypes = getSelectedFuelTypes();
             const selectedBenfs = getSelectedBeneficiaries();
             let data = JSON.parse(localStorage.getItem('fuelData')) || [];
@@ -2015,13 +2264,14 @@
             const activeData = data.filter(item => item && !item.isDeleted);
 
             const filtered = activeData.filter(item => {
+                const itemDate = toEnglishDigits(item.date || '');
                 let passDate = true, passType = true, passBenf = true, passSearch = true;
-                if (startDate) passDate = passDate && (item.date >= startDate);
-                if (endDate) passDate = passDate && (item.date <= endDate);
+                if (startDate) passDate = passDate && (itemDate >= startDate);
+                if (endDate) passDate = passDate && (itemDate <= endDate);
                 if (selectedTypes !== null) passType = selectedTypes.includes(item.type);
                 if (selectedBenfs !== null) passBenf = selectedBenfs.includes(item.beneficiary);
                 if (searchQuery) {
-                    const haystack = `${item.serialNo || ''} ${item.date || ''} ${item.beneficiary || ''} ${item.type || ''} ${item.quantity || ''} ${item.notes || ''} ${item.addedBy || ''}`.toLowerCase();
+                    const haystack = toEnglishDigits(`${item.serialNo || ''} ${itemDate} ${item.beneficiary || ''} ${item.type || ''} ${item.quantity || ''} ${item.notes || ''} ${item.addedBy || ''}`).toLowerCase();
                     passSearch = haystack.includes(searchQuery);
                 }
                 return passDate && passType && passBenf && passSearch;
@@ -2031,7 +2281,7 @@
                 const sA = Number(a.serialNo) || 0;
                 const sB = Number(b.serialNo) || 0;
                 if (sA !== sB) return sA - sB;
-                return String(a.date || '').localeCompare(String(b.date || ''));
+                return toEnglishDigits(String(a.date || '')).localeCompare(toEnglishDigits(String(b.date || '')));
             });
         }
 
@@ -2057,17 +2307,17 @@
         function buildFilterSummaryText() {
             const selectedTypes = getSelectedFuelTypes();
             const selectedBenfs = getSelectedBeneficiaries();
-            const searchQuery = (document.getElementById('reportSearchInput')?.value || '').trim();
+            const searchQuery = toEnglishDigits((document.getElementById('reportSearchInput')?.value || '').trim());
             const parts = [];
             if (selectedBenfs !== null) parts.push(`الجهات:\u200F ${selectedBenfs.join(' ، ')}`);
             if (selectedTypes !== null) parts.push(`الأصناف:\u200F ${selectedTypes.join(' ، ')}`);
             if (searchQuery) parts.push(`بحث:\u200F "${searchQuery}"`);
-            return parts.join('  |  ');
+            return toEnglishDigits(parts.join('  |  '));
         }
 
         function renderCurrentReportView() {
-            const startDate = document.getElementById('startDate').value;
-            const endDate = document.getElementById('endDate').value;
+            const startDate = toEnglishDigits(document.getElementById('startDate').value);
+            const endDate = toEnglishDigits(document.getElementById('endDate').value);
             const showBenfSummary = document.getElementById('optShowBenfSummary')?.checked || false;
             const showNotesCol = document.getElementById('optShowNotesCol')?.checked || false;
 
@@ -2079,7 +2329,7 @@
             } else if (endDate) {
                 periodText = `الفترة حتى:\u200F ${endDate}`;
             }
-            document.getElementById('reportPeriodDisplay').innerText = periodText;
+            document.getElementById('reportPeriodDisplay').innerText = toEnglishDigits(periodText);
 
             const filterSummaryText = buildFilterSummaryText();
             const filterSummaryEl = document.getElementById('reportFilterSummary');
@@ -2100,7 +2350,6 @@
             const countBadge = document.getElementById('recordsCountBadge');
             if (countBadge) countBadge.innerText = `${formatNumber(filteredData.length)} حركة`;
 
-            // ترقيم الصفحات على الشاشة فقط
             const totalRows = filteredData.length;
             let pageRows = filteredData;
             const pagControls = document.getElementById('paginationControls');
@@ -2114,15 +2363,15 @@
                 const endIdx = Math.min(startIdx + reportPageSize, totalRows);
                 pageRows = filteredData.slice(startIdx, endIdx);
 
-                if (pagInfo) pagInfo.textContent = `عرض ${startIdx + 1} - ${endIdx} من ${totalRows}`;
+                if (pagInfo) pagInfo.textContent = `عرض ${formatNumber(startIdx + 1)} - ${formatNumber(endIdx)} من ${formatNumber(totalRows)}`;
                 if (pagControls) {
                     pagControls.classList.remove('hidden');
-                    document.getElementById('pageNumberBadge').textContent = `صفحة ${currentReportPage} من ${totalPages}`;
+                    document.getElementById('pageNumberBadge').textContent = `صفحة ${formatNumber(currentReportPage)} من ${formatNumber(totalPages)}`;
                     document.getElementById('btnPrevPage').disabled = currentReportPage <= 1;
                     document.getElementById('btnNextPage').disabled = currentReportPage >= totalPages;
                 }
             } else {
-                if (pagInfo) pagInfo.textContent = totalRows > 0 ? `عرض الكل (${totalRows})` : '';
+                if (pagInfo) pagInfo.textContent = totalRows > 0 ? `عرض الكل (${formatNumber(totalRows)})` : '';
                 if (pagControls) pagControls.classList.add('hidden');
             }
 
@@ -2141,17 +2390,17 @@
                     `;
                 }
                 const notesTd = showNotesCol
-                    ? `<td class="border border-gray-300 p-2 text-slate-600 max-w-[160px] break-words">${escapeHtml(item.notes || '-')}</td>`
+                    ? `<td class="border border-gray-300 p-2 text-slate-600 max-w-[160px] break-words">${escapeEnHtml(item.notes || '-')}</td>`
                     : '';
 
                 reportRowsHtml.push(`
                     <tr class="hover:bg-slate-50">
-                        <td class="border border-gray-300 p-2 font-bold text-blue-800">${escapeHtml(item.serialNo || '-')}</td>
-                        <td class="border border-gray-300 p-2 whitespace-nowrap"><bdi dir="ltr">${escapeHtml(item.date)}</bdi></td>
-                        <td class="border border-gray-300 p-2">${escapeHtml(item.beneficiary)}</td>
-                        <td class="border border-gray-300 p-2">${escapeHtml(item.type)}</td>
-                        <td class="border border-gray-300 p-2 font-semibold whitespace-nowrap">${formatNumber(item.trucks || 1)}&nbsp;شاحنة</td>
-                        <td class="border border-gray-300 p-2 whitespace-nowrap"><span class="font-bold">${formatNumber(item.quantity)}</span>&nbsp;<span class="text-xs text-gray-500">${escapeHtml(item.unit || '')}</span></td>
+                        <td class="border border-gray-300 p-2 font-bold text-blue-800"><span class="en-num">${escapeEnHtml(item.serialNo || '-')}</span></td>
+                        <td class="border border-gray-300 p-2 whitespace-nowrap"><span class="en-num">${escapeEnHtml(item.date)}</span></td>
+                        <td class="border border-gray-300 p-2">${escapeEnHtml(item.beneficiary)}</td>
+                        <td class="border border-gray-300 p-2">${escapeEnHtml(item.type)}</td>
+                        <td class="border border-gray-300 p-2 font-semibold whitespace-nowrap"><span class="en-num">${formatNumber(item.trucks || 1)}</span>&nbsp;شاحنة</td>
+                        <td class="border border-gray-300 p-2 whitespace-nowrap"><span class="font-bold en-num">${formatNumber(item.quantity)}</span>&nbsp;<span class="text-xs text-gray-500">${escapeHtml(item.unit || '')}</span></td>
                         ${notesTd}
                         ${actionButtons}
                     </tr>
@@ -2164,7 +2413,6 @@
                 ? reportRowsHtml.join('')
                 : `<tr><td colspan="${colSpan}" class="border border-gray-300 p-4 text-gray-500">لا توجد حركات مسجلة تطابق الفلتر المحدد</td></tr>`;
 
-            // الإجماليات تُحسب دائماً على كامل السجلات المفلترة (وليس الصفحة الحالية فقط)
             const totals = {};
             filteredData.forEach(item => {
                 if (totals[item.type] === undefined) {
@@ -2179,9 +2427,9 @@
                 let displayUnit = getExpectedUnitForType(type);
                 summaryRows.push(`
                     <tr>
-                        <td class="border border-gray-300 p-2 font-bold">${escapeHtml(type)}</td>
-                        <td class="border border-gray-300 p-2 font-bold text-gray-700">${formatNumber(dataObj.trucks)}&nbsp;شاحنة</td>
-                        <td class="border border-gray-300 p-2 text-blue-700 font-bold">${formatNumber(dataObj.qty)}&nbsp;<span class="text-gray-500 text-sm">${displayUnit}</span></td>
+                        <td class="border border-gray-300 p-2 font-bold">${escapeEnHtml(type)}</td>
+                        <td class="border border-gray-300 p-2 font-bold text-gray-700"><span class="en-num">${formatNumber(dataObj.trucks)}</span>&nbsp;شاحنة</td>
+                        <td class="border border-gray-300 p-2 text-blue-700 font-bold"><span class="en-num">${formatNumber(dataObj.qty)}</span>&nbsp;<span class="text-gray-500 text-sm">${displayUnit}</span></td>
                     </tr>
                 `);
             }
@@ -2191,7 +2439,6 @@
                 ? summaryRows.join('')
                 : `<tr><td colspan="3" class="border border-gray-300 p-2 text-gray-500">لا توجد حركات مسجلة لهذه الفترة</td></tr>`;
 
-            // ملخص الجهات المستفيدة الاختياري
             const benfSection = document.getElementById('benfSummarySection');
             const benfBody = document.getElementById('benfSummaryTableBody');
             if (showBenfSummary) {
@@ -2201,11 +2448,11 @@
                         const unit = getExpectedUnitForType(r.type);
                         return `
                             <tr>
-                                <td class="border border-gray-300 p-2 font-bold">${escapeHtml(r.beneficiary)}</td>
-                                <td class="border border-gray-300 p-2">${escapeHtml(r.type)}</td>
-                                <td class="border border-gray-300 p-2">${formatNumber(r.count)}</td>
-                                <td class="border border-gray-300 p-2 font-semibold">${formatNumber(r.trucks)}&nbsp;شاحنة</td>
-                                <td class="border border-gray-300 p-2 font-bold text-emerald-700">${formatNumber(r.qty)}&nbsp;<span class="text-gray-500 text-xs">${unit}</span></td>
+                                <td class="border border-gray-300 p-2 font-bold">${escapeEnHtml(r.beneficiary)}</td>
+                                <td class="border border-gray-300 p-2">${escapeEnHtml(r.type)}</td>
+                                <td class="border border-gray-300 p-2"><span class="en-num">${formatNumber(r.count)}</span></td>
+                                <td class="border border-gray-300 p-2 font-semibold"><span class="en-num">${formatNumber(r.trucks)}</span>&nbsp;شاحنة</td>
+                                <td class="border border-gray-300 p-2 font-bold text-emerald-700"><span class="en-num">${formatNumber(r.qty)}</span>&nbsp;<span class="text-gray-500 text-xs">${unit}</span></td>
                             </tr>
                         `;
                     }).join('')
@@ -2220,7 +2467,7 @@
 
         async function generateReport(skipReload = false) {
             if (!skipReload) {
-                await loadCloudToLocal(true);
+                await loadCloudToLocal();
                 updateSelectOptions(true);
             }
             currentReportPage = 1;
@@ -2229,7 +2476,7 @@
 
         async function generateAuditReport(skipReload = false) {
             if (!skipReload) {
-                await loadCloudToLocal(true);
+                await loadCloudToLocal();
             }
             let data = JSON.parse(localStorage.getItem('fuelData')) || [];
             const auditData = data.filter(item => item && item.isDeleted === true).reverse();
@@ -2247,23 +2494,23 @@
                 let detailsHtml = '';
                 if (item.status === 'deleted') {
                     detailsHtml = `
-                        <strong>الجهة:</strong> ${escapeHtml(item.beneficiary)} &nbsp;|&nbsp; <strong>الصنف:</strong> ${escapeHtml(item.type)} &nbsp;|&nbsp; <strong>الشاحنات:</strong> ${formatNumber(item.trucks || 1)} &nbsp;|&nbsp; <strong>الكمية:</strong> ${formatNumber(item.quantity)} ${escapeHtml(item.unit)} <br>
-                        <span class="text-gray-500">التاريخ الأصلي: ${escapeHtml(item.date)} &nbsp;|&nbsp; سجلت بواسطة: ${escapeHtml(item.addedBy || '-')}</span>
+                        <strong>الجهة:</strong> ${escapeEnHtml(item.beneficiary)} &nbsp;|&nbsp; <strong>الصنف:</strong> ${escapeEnHtml(item.type)} &nbsp;|&nbsp; <strong>الشاحنات:</strong> ${formatNumber(item.trucks || 1)} &nbsp;|&nbsp; <strong>الكمية:</strong> ${formatNumber(item.quantity)} ${escapeHtml(item.unit)} <br>
+                        <span class="text-gray-500">التاريخ الأصلي: ${escapeEnHtml(item.date)} &nbsp;|&nbsp; سجلت بواسطة: ${escapeHtml(item.addedBy || '-')}</span>
                     `;
                 } else {
                     detailsHtml = `
-                        <div class="text-red-700 bg-red-50 p-1 rounded mb-1"><strong>قبل التعديل:</strong> ${escapeHtml(item.oldData || 'غير متوفر')}</div>
-                        <div class="text-green-700 bg-green-50 p-1 rounded"><strong>بعد التعديل:</strong> ${escapeHtml(item.newData || 'غير متوفر')}</div>
+                        <div class="text-red-700 bg-red-50 p-1 rounded mb-1"><strong>قبل التعديل:</strong> ${escapeEnHtml(item.oldData || 'غير متوفر')}</div>
+                        <div class="text-green-700 bg-green-50 p-1 rounded"><strong>بعد التعديل:</strong> ${escapeEnHtml(item.newData || 'غير متوفر')}</div>
                     `;
                 }
 
                 return `
                     <tr>
                         <td class="border p-2"><span class="px-2 py-1 rounded text-xs font-bold ${badgeClass}">${actionText}</span></td>
-                        <td class="border p-2 font-bold text-blue-900">${escapeHtml(item.serialNo || '-')}</td>
+                        <td class="border p-2 font-bold text-blue-900"><span class="en-num">${escapeEnHtml(item.serialNo || '-')}</span></td>
                         <td class="border p-2 text-right text-xs">${detailsHtml}</td>
                         <td class="border p-2 text-xs text-blue-800 font-semibold">
-                            ${escapeHtml(item.actionBy || '-')} <br> ${escapeHtml(item.actionTime || '')}
+                            ${escapeHtml(item.actionBy || '-')} <br> <span class="en-num">${escapeEnHtml(item.actionTime || '')}</span>
                         </td>
                     </tr>
                 `;
@@ -2272,15 +2519,14 @@
 
         function updateExportFooter() {
             if (currentUser) {
-                const now = new Date();
                 document.getElementById('footerUser').innerText = `طُبع بواسطة:\u200F ${currentUser.name}`;
-                document.getElementById('footerTime').innerText = `تاريخ ووقت الاستخراج:\u200F ${now.toLocaleString('ar-EG')}`;
+                document.getElementById('footerTime').innerText = `تاريخ ووقت الاستخراج:\u200F ${formatDateTimeEn()}`;
             }
         }
 
         function getReportFileName() {
-            const startDate = document.getElementById('startDate').value;
-            const endDate = document.getElementById('endDate').value;
+            const startDate = toEnglishDigits(document.getElementById('startDate').value);
+            const endDate = toEnglishDigits(document.getElementById('endDate').value);
             let periodStr = "";
 
             if (startDate && endDate) {
@@ -2293,16 +2539,16 @@
                 periodStr = getTodayString();
             }
 
-            return "تقرير_كميات_" + periodStr;
+            return toEnglishDigits("تقرير_كميات_" + periodStr);
         }
 
-        // --- بناء ملف Excel بأرقام حقيقية قابلة للجمع (SUM) وتنسيق عربي كامل ---
+        // --- بناء ملف Excel بأرقام إنجليزية حقيقية قابلة للجمع (SUM) وتنسيق عربي كامل ---
         function buildStyledExcelWorkbook() {
             updateExportFooter();
-            const periodText = document.getElementById('reportPeriodDisplay').innerText;
+            const periodText = toEnglishDigits(document.getElementById('reportPeriodDisplay').innerText);
             const filterSummary = buildFilterSummaryText();
             const userName = currentUser ? currentUser.name : 'غير معروف';
-            const nowTime = new Date().toLocaleString('ar-EG');
+            const nowTime = formatDateTimeEn();
             const activeData = getFilteredReportData();
             const showBenfSummary = document.getElementById('optShowBenfSummary')?.checked || false;
             const showNotesCol = document.getElementById('optShowNotesCol')?.checked || false;
@@ -2382,24 +2628,26 @@
 
             const qtyUnitByRow = {};
             const trucksRows = new Set();
+            const integerRows = new Set();
 
             activeData.forEach(item => {
                 const rIdx = wsData.length;
-                const serialNum = Number(item.serialNo);
+                const serialNum = Number(toEnglishDigits(item.serialNo));
                 const trucksNum = parseInt(item.trucks, 10) || 1;
                 const qtyNum = Number(item.quantity) || 0;
                 const unit = item.unit || getExpectedUnitForType(item.type);
 
                 const row = [
-                    isNaN(serialNum) ? (item.serialNo || '-') : serialNum,
-                    item.date,
-                    item.beneficiary,
-                    item.type,
+                    isNaN(serialNum) ? toEnglishDigits(item.serialNo || '-') : serialNum,
+                    toEnglishDigits(item.date),
+                    toEnglishDigits(item.beneficiary),
+                    toEnglishDigits(item.type),
                     trucksNum,
                     qtyNum
                 ];
-                if (showNotesCol) row.push(item.notes || '');
+                if (showNotesCol) row.push(toEnglishDigits(item.notes || ''));
                 wsData.push(row);
+                integerRows.add(`${rIdx}:0`);
                 trucksRows.add(`${rIdx}:4`);
                 qtyUnitByRow[`${rIdx}:5`] = unit;
             });
@@ -2421,7 +2669,7 @@
             for (const [type, dataObj] of Object.entries(totals)) {
                 const rIdx = wsData.length;
                 const displayUnit = getExpectedUnitForType(type);
-                wsData.push(padRow([type, dataObj.trucks, dataObj.qty]));
+                wsData.push(padRow([toEnglishDigits(type), dataObj.trucks, dataObj.qty]));
                 trucksRows.add(`${rIdx}:1`);
                 qtyUnitByRow[`${rIdx}:2`] = displayUnit;
             }
@@ -2440,7 +2688,8 @@
                 benfSummaries.forEach(bs => {
                     const rIdx = wsData.length;
                     const unit = getExpectedUnitForType(bs.type);
-                    wsData.push(padRow([bs.beneficiary, bs.type, bs.count, bs.trucks, bs.qty]));
+                    wsData.push(padRow([toEnglishDigits(bs.beneficiary), toEnglishDigits(bs.type), bs.count, bs.trucks, bs.qty]));
+                    integerRows.add(`${rIdx}:2`);
                     trucksRows.add(`${rIdx}:3`);
                     qtyUnitByRow[`${rIdx}:4`] = unit;
                 });
@@ -2497,11 +2746,14 @@
 
                     if (baseStyle) {
                         const key = `${R}:${C}`;
+                        // استخدام [$-en-US] لإجبار Excel على إظهار الأرقام بالإنجليزية (0-9) حتى على الأنظمة العربية
                         if (trucksRows.has(key)) {
-                            ws[cellRef].s = { ...baseStyle, numFmt: '#,##0" شاحنة"' };
+                            ws[cellRef].s = { ...baseStyle, numFmt: '[$-en-US]#,##0" شاحنة"' };
                         } else if (qtyUnitByRow[key]) {
                             const u = qtyUnitByRow[key];
-                            ws[cellRef].s = { ...baseStyle, numFmt: `#,##0.##" ${u}"` };
+                            ws[cellRef].s = { ...baseStyle, numFmt: `[$-en-US]#,##0.##" ${u}"` };
+                        } else if (integerRows.has(key)) {
+                            ws[cellRef].s = { ...baseStyle, numFmt: '[$-en-US]0' };
                         } else {
                             ws[cellRef].s = baseStyle;
                         }
@@ -2539,7 +2791,7 @@
                 const wb = buildStyledExcelWorkbook();
                 const fileName = getReportFileName();
                 XLSX.writeFile(wb, fileName + ".xlsx");
-                showToast('تم تنزيل ملف Excel بنجاح (أرقام قابلة للجمع)');
+                showToast('تم تنزيل ملف Excel بنجاح (أرقام إنجليزية قابلة للجمع)');
             } catch (e) {
                 console.error(e);
                 alert("حدث خطأ أثناء إنشاء ملف Excel.");
@@ -2570,14 +2822,14 @@
             }
         }
 
-        // --- محرك PDF احترافي يلتقط كل صفحة مستقلة بدون إزاحة أو قص ---
+        // --- محرك PDF احترافي بأرقام إنجليزية كاملة وتكرار للعناوين بدون قص أو إزاحة ---
         function buildPdfPagesList() {
             updateExportFooter();
             const filteredData = getFilteredReportData();
-            const periodText = document.getElementById('reportPeriodDisplay').innerText;
+            const periodText = toEnglishDigits(document.getElementById('reportPeriodDisplay').innerText);
             const filterSummaryText = buildFilterSummaryText();
-            const footerUserText = document.getElementById('footerUser').innerText;
-            const footerTimeText = document.getElementById('footerTime').innerText;
+            const footerUserText = toEnglishDigits(document.getElementById('footerUser').innerText);
+            const footerTimeText = toEnglishDigits(document.getElementById('footerTime').innerText);
             const showBenfSummary = document.getElementById('optShowBenfSummary')?.checked || false;
             const showNotesCol = document.getElementById('optShowNotesCol')?.checked || false;
 
@@ -2593,8 +2845,8 @@
             const headerBlockHtml = `
                 <div style="text-align:center; border-bottom:2px solid #2563eb; padding-bottom:10px; margin-bottom:12px; direction:rtl;">
                     <h2 style="font-weight:700; font-size:20px; color:#1e3a8a; margin:0 0 6px 0;">تقرير كمية المحروقات</h2>
-                    <p style="font-size:13px; color:#374151; font-weight:600; margin:0;">${escapeHtml(periodText)}</p>
-                    ${filterSummaryText ? `<p style="font-size:11px; color:#1d4ed8; font-weight:600; margin:4px 0 0 0;">${escapeHtml(filterSummaryText)}</p>` : ''}
+                    <p style="font-size:13px; color:#374151; font-weight:600; margin:0;">${escapeEnHtml(periodText)}</p>
+                    ${filterSummaryText ? `<p style="font-size:11px; color:#1d4ed8; font-weight:600; margin:4px 0 0 0;">${escapeEnHtml(filterSummaryText)}</p>` : ''}
                 </div>
                 <h3 style="font-weight:700; font-size:13px; color:#374151; margin:0 0 8px 0; text-align:right;">تفاصيل الحركات</h3>
             `;
@@ -2626,13 +2878,13 @@
 
             const rowHtmlList = filteredData.map((item, idx) => `
                 <tr style="background-color:${idx % 2 === 1 ? '#f8fafc' : '#ffffff'};">
-                    <td style="border:1px solid #cbd5e1; padding:6px 5px; font-weight:700; color:#1e40af; text-align:center;">${escapeHtml(item.serialNo || '-')}</td>
-                    <td style="border:1px solid #cbd5e1; padding:6px 5px; text-align:center; white-space:nowrap;"><bdi dir="ltr">${escapeHtml(item.date)}</bdi></td>
-                    <td style="border:1px solid #cbd5e1; padding:6px 5px; text-align:center;">${escapeHtml(item.beneficiary)}</td>
-                    <td style="border:1px solid #cbd5e1; padding:6px 5px; text-align:center;">${escapeHtml(item.type)}</td>
-                    <td style="border:1px solid #cbd5e1; padding:6px 5px; font-weight:600; text-align:center; white-space:nowrap;">${formatNumber(item.trucks || 1)}&nbsp;شاحنة</td>
-                    <td style="border:1px solid #cbd5e1; padding:6px 5px; text-align:center; white-space:nowrap;"><span style="font-weight:700;">${formatNumber(item.quantity)}</span>&nbsp;<span style="color:#64748b; font-size:11px;">${escapeHtml(item.unit || '')}</span></td>
-                    ${showNotesCol ? `<td style="border:1px solid #cbd5e1; padding:6px 5px; text-align:center; color:#475569; font-size:10px;">${escapeHtml(item.notes || '-')}</td>` : ''}
+                    <td style="border:1px solid #cbd5e1; padding:6px 5px; font-weight:700; color:#1e40af; text-align:center;"><span dir="ltr">${escapeEnHtml(item.serialNo || '-')}</span></td>
+                    <td style="border:1px solid #cbd5e1; padding:6px 5px; text-align:center; white-space:nowrap;"><span dir="ltr">${escapeEnHtml(item.date)}</span></td>
+                    <td style="border:1px solid #cbd5e1; padding:6px 5px; text-align:center;">${escapeEnHtml(item.beneficiary)}</td>
+                    <td style="border:1px solid #cbd5e1; padding:6px 5px; text-align:center;">${escapeEnHtml(item.type)}</td>
+                    <td style="border:1px solid #cbd5e1; padding:6px 5px; font-weight:600; text-align:center; white-space:nowrap;"><span dir="ltr">${formatNumber(item.trucks || 1)}</span>&nbsp;شاحنة</td>
+                    <td style="border:1px solid #cbd5e1; padding:6px 5px; text-align:center; white-space:nowrap;"><span dir="ltr" style="font-weight:700;">${formatNumber(item.quantity)}</span>&nbsp;<span style="color:#64748b; font-size:11px;">${escapeHtml(item.unit || '')}</span></td>
+                    ${showNotesCol ? `<td style="border:1px solid #cbd5e1; padding:6px 5px; text-align:center; color:#475569; font-size:10px;">${escapeEnHtml(item.notes || '-')}</td>` : ''}
                 </tr>
             `);
 
@@ -2645,9 +2897,9 @@
                     let displayUnit = getExpectedUnitForType(type);
                     return `
                         <tr>
-                            <td style="border:1px solid #cbd5e1; padding:7px 8px; font-weight:700; text-align:center;">${escapeHtml(type)}</td>
-                            <td style="border:1px solid #cbd5e1; padding:7px 8px; font-weight:700; color:#374151; text-align:center;">${formatNumber(dataObj.trucks)}&nbsp;شاحنة</td>
-                            <td style="border:1px solid #cbd5e1; padding:7px 8px; font-weight:700; color:#1d4ed8; text-align:center;">${formatNumber(dataObj.qty)}&nbsp;<span style="color:#64748b; font-size:11px;">${displayUnit}</span></td>
+                            <td style="border:1px solid #cbd5e1; padding:7px 8px; font-weight:700; text-align:center;">${escapeEnHtml(type)}</td>
+                            <td style="border:1px solid #cbd5e1; padding:7px 8px; font-weight:700; color:#374151; text-align:center;"><span dir="ltr">${formatNumber(dataObj.trucks)}</span>&nbsp;شاحنة</td>
+                            <td style="border:1px solid #cbd5e1; padding:7px 8px; font-weight:700; color:#1d4ed8; text-align:center;"><span dir="ltr">${formatNumber(dataObj.qty)}</span>&nbsp;<span style="color:#64748b; font-size:11px;">${displayUnit}</span></td>
                         </tr>
                     `;
                 }).join('');
@@ -2660,11 +2912,11 @@
                     const unit = getExpectedUnitForType(r.type);
                     return `
                         <tr>
-                            <td style="border:1px solid #cbd5e1; padding:6px 8px; font-weight:700; text-align:center;">${escapeHtml(r.beneficiary)}</td>
-                            <td style="border:1px solid #cbd5e1; padding:6px 8px; text-align:center;">${escapeHtml(r.type)}</td>
-                            <td style="border:1px solid #cbd5e1; padding:6px 8px; text-align:center;">${formatNumber(r.count)}</td>
-                            <td style="border:1px solid #cbd5e1; padding:6px 8px; font-weight:600; text-align:center;">${formatNumber(r.trucks)}&nbsp;شاحنة</td>
-                            <td style="border:1px solid #cbd5e1; padding:6px 8px; font-weight:700; color:#047857; text-align:center;">${formatNumber(r.qty)}&nbsp;<span style="color:#64748b; font-size:11px;">${unit}</span></td>
+                            <td style="border:1px solid #cbd5e1; padding:6px 8px; font-weight:700; text-align:center;">${escapeEnHtml(r.beneficiary)}</td>
+                            <td style="border:1px solid #cbd5e1; padding:6px 8px; text-align:center;">${escapeEnHtml(r.type)}</td>
+                            <td style="border:1px solid #cbd5e1; padding:6px 8px; text-align:center;"><span dir="ltr">${formatNumber(r.count)}</span></td>
+                            <td style="border:1px solid #cbd5e1; padding:6px 8px; font-weight:600; text-align:center;"><span dir="ltr">${formatNumber(r.trucks)}</span>&nbsp;شاحنة</td>
+                            <td style="border:1px solid #cbd5e1; padding:6px 8px; font-weight:700; color:#047857; text-align:center;"><span dir="ltr">${formatNumber(r.qty)}</span>&nbsp;<span style="color:#64748b; font-size:11px;">${unit}</span></td>
                         </tr>
                     `;
                 }).join('') : `<tr><td colspan="5" style="border:1px solid #cbd5e1; padding:8px; color:#64748b; text-align:center;">لا توجد بيانات</td></tr>`;
@@ -2704,8 +2956,8 @@
                 </div>
                 ${benfSummaryHtml}
                 <div style="margin-top:16px; border-top:1px solid #cbd5e1; padding-top:10px; font-size:11px; color:#475569; display:flex; justify-content:space-between; align-items:center; direction:rtl;">
-                    <span style="font-weight:700;">${escapeHtml(footerUserText)}</span>
-                    <span style="font-weight:700;">${escapeHtml(footerTimeText)}</span>
+                    <span style="font-weight:700;">${escapeEnHtml(footerUserText)}</span>
+                    <span style="font-weight:700;">${escapeEnHtml(footerTimeText)}</span>
                 </div>
             `;
 
@@ -2780,7 +3032,7 @@
                     <div id="pdfCapturePage" class="pdf-page-sheet" style="width:720px; min-height:1020px; background:#ffffff; direction:rtl; unicode-bidi:embed; color:#1f2937; display:flex; flex-direction:column; justify-content:space-between; padding:6px 4px 4px 4px; margin:0;">
                         <div>${innerHtml}</div>
                         <div style="margin-top:14px; padding-top:6px; border-top:1px dashed #e2e8f0; text-align:left; font-size:11px; color:#64748b; font-weight:600; direction:rtl;">
-                            صفحة ${idx + 1} من ${totalPages}
+                            صفحة <span dir="ltr">${idx + 1}</span> من <span dir="ltr">${totalPages}</span>
                         </div>
                     </div>
                 `;
