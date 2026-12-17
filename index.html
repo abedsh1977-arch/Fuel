@@ -5,11 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>تطبيق إدارة المحروقات</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- مكتبة SheetJS المزودة بدعم التنسيقات والحدود والألوان -->
-    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-    <!-- مكتبتا html2canvas و jsPDF مباشرتان لإنشاء PDF عربي دقيق بدون قص أفقي أو عمودي -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <!-- ملاحظة: مكتبات Excel و PDF تُحمّل تلقائياً عند الطلب فقط (Lazy Loading) لتسريع فتح التطبيق -->
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
@@ -171,16 +168,16 @@
     <!-- إشعار فوري أنيق -->
     <div id="toastBox" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-xl shadow-xl text-white text-xs md:text-sm font-bold no-print"></div>
 
-    <!-- مؤشر تحميل أثناء تجهيز ملف PDF -->
+    <!-- مؤشر تحميل أثناء تجهيز ملفات التصدير -->
     <div id="pdfLoadingOverlay" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 flex items-center justify-center no-print">
         <div class="bg-white px-7 py-5 rounded-2xl shadow-2xl text-center max-w-xs w-full mx-4">
             <div class="w-9 h-9 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>
-            <div class="text-blue-800 font-bold text-sm mb-1">جاري تجهيز ملف PDF...</div>
-            <div id="pdfProgressText" class="text-slate-500 text-xs">يتم تنسيق الصفحات وتكرار صف العناوين تلقائياً</div>
+            <div id="pdfOverlayTitle" class="text-blue-800 font-bold text-sm mb-1">جاري تجهيز الملف...</div>
+            <div id="pdfProgressText" class="text-slate-500 text-xs">يتم تنسيق الصفحات تلقائياً</div>
         </div>
     </div>
 
-    <!-- نافذة التحقق من كلمة مرور المدير (بديلاً آمناً ومخفياً عن prompt) -->
+    <!-- نافذة التحقق من كلمة مرور المدير -->
     <div id="adminPassModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print">
         <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 border border-slate-100">
             <h3 id="adminPassTitle" class="text-base font-bold text-slate-800 mb-1">تأكيد صلاحية المدير</h3>
@@ -189,6 +186,24 @@
             <div class="flex gap-2">
                 <button type="button" id="adminPassConfirmBtn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm transition">تأكيد</button>
                 <button type="button" id="adminPassCancelBtn" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 rounded-xl text-sm transition">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة التنبيه الذكي قبل الحفظ (فحص التكرار والوحدة والحمولة الشاذة) -->
+    <div id="smartWarnModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-amber-200">
+            <div class="flex items-center gap-2 mb-3">
+                <span class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg font-bold shrink-0">⚠️</span>
+                <div>
+                    <h3 id="smartWarnTitle" class="text-base font-bold text-slate-800">تنبيه تدقيق قبل الحفظ</h3>
+                    <p class="text-[11px] text-slate-500">راجع الملاحظات التالية للتأكد من عدم وجود خطأ إدخال</p>
+                </div>
+            </div>
+            <ul id="smartWarnList" class="text-xs text-slate-700 space-y-2 mb-5 bg-amber-50 border border-amber-200 rounded-xl p-3.5 list-disc pr-5"></ul>
+            <div class="flex gap-2">
+                <button type="button" id="smartWarnCancelBtn" class="flex-1 bg-slate-800 hover:bg-slate-900 text-white font-bold py-2.5 rounded-xl text-xs md:text-sm transition">العودة للمراجعة</button>
+                <button type="button" id="smartWarnProceedBtn" class="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 rounded-xl text-xs md:text-sm transition">حفظ رغم التنبيه</button>
             </div>
         </div>
     </div>
@@ -262,13 +277,13 @@
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
                             <div>
                                 <label class="block text-xs font-bold text-slate-600 mb-1.5">نوع الوقود / الصنف</label>
-                                <select id="typeInput" onchange="updateUnitBasedOnType()" required class="w-full border border-slate-300 p-2.5 rounded-xl focus:ring-2 focus:ring-blue-500 bg-slate-50 text-sm"></select>
+                                <select id="typeInput" onchange="updateUnitBasedOnType(); updateLiveValidationHint();" required class="w-full border border-slate-300 p-2.5 rounded-xl focus:ring-2 focus:ring-blue-500 bg-slate-50 text-sm"></select>
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-600 mb-1.5">الكمية والوحدة</label>
                                 <div class="flex">
-                                    <input type="number" id="quantityInput" placeholder="الرقم" required min="0.01" class="w-2/3 border border-slate-300 p-2.5 rounded-r-xl focus:ring-2 focus:ring-blue-500 text-sm" step="any">
-                                    <select id="unitInput" class="w-1/3 border-y border-l border-slate-300 p-2.5 rounded-l-xl bg-slate-100 text-xs font-bold text-center">
+                                    <input type="number" id="quantityInput" oninput="updateLiveValidationHint()" placeholder="الرقم" required min="0.01" class="w-2/3 border border-slate-300 p-2.5 rounded-r-xl focus:ring-2 focus:ring-blue-500 text-sm" step="any">
+                                    <select id="unitInput" onchange="updateLiveValidationHint()" class="w-1/3 border-y border-l border-slate-300 p-2.5 rounded-l-xl bg-slate-100 text-xs font-bold text-center">
                                         <option value="لتر">لتر</option>
                                         <option value="طن">طن</option>
                                         <option value="كوب">كوب</option>
@@ -277,9 +292,18 @@
                             </div>
                         </div>
 
-                        <div class="mb-6">
+                        <div class="mb-3">
                             <label class="block text-xs font-bold text-slate-600 mb-1.5">عدد الشاحنات</label>
-                            <input type="number" id="trucksInput" placeholder="عدد الشاحنات" required min="1" class="w-full border border-slate-300 p-2.5 rounded-xl focus:ring-2 focus:ring-blue-500 bg-slate-50 text-sm">
+                            <input type="number" id="trucksInput" oninput="updateLiveValidationHint()" placeholder="عدد الشاحنات" required min="1" class="w-full border border-slate-300 p-2.5 rounded-xl focus:ring-2 focus:ring-blue-500 bg-slate-50 text-sm">
+                        </div>
+
+                        <!-- مؤشر فوري لمتوسط حمولة الشاحنة وفحص الوحدة -->
+                        <div id="liveValidationHint" class="hidden mb-4 text-xs rounded-xl px-3.5 py-2.5 border font-semibold"></div>
+
+                        <!-- حقل ملاحظات / رقم إرسالية اختياري -->
+                        <div class="mb-6">
+                            <label class="block text-xs font-bold text-slate-600 mb-1.5">ملاحظات / رقم الإرسالية <span class="text-slate-400 font-normal">(اختياري)</span></label>
+                            <input type="text" id="notesInput" maxlength="160" placeholder="مثال: رقم الإرسالية أو ملاحظة خاصة بالشحنة..." class="w-full border border-slate-300 p-2.5 rounded-xl focus:ring-2 focus:ring-blue-500 bg-slate-50 text-sm">
                         </div>
 
                         <button type="submit" id="submitBtn" class="w-full bg-blue-600 text-white font-bold py-3.5 rounded-xl hover:bg-blue-700 active:scale-98 transition shadow-md disabled:opacity-60">حفظ البيانات</button>
@@ -290,10 +314,47 @@
 
             <!-- تبويب التقارير -->
             <div id="report-tab" class="hidden" style="display: none;">
+
+                <!-- لوحة المؤشرات السريعة (Dashboard) - للعرض فقط ولا تظهر في الطباعة أو PDF -->
+                <div class="mb-4 no-print">
+                    <div class="flex justify-between items-center mb-2 px-1">
+                        <span id="dashboardMonthLabel" class="text-xs font-bold text-slate-600">ملخص الأداء الشهري</span>
+                        <button type="button" onclick="toggleDashboardPanel()" id="toggleDashboardBtn" class="text-[11px] font-bold text-blue-600 hover:underline">إخفاء المؤشرات</button>
+                    </div>
+                    <div id="dashboardCards" class="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+                        <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-100">
+                            <div class="text-[11px] text-slate-500 font-semibold mb-1">شحنات الشهر</div>
+                            <div id="kpiMonthTxns" class="text-lg font-bold text-slate-800">0</div>
+                            <div id="kpiMonthDiff" class="text-[10px] text-slate-500 mt-0.5">-</div>
+                        </div>
+                        <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-100">
+                            <div class="text-[11px] text-slate-500 font-semibold mb-1">السولار والبنزين (الشهر)</div>
+                            <div id="kpiMonthLiquid" class="text-base md:text-lg font-bold text-blue-700 truncate">0 لتر</div>
+                            <div id="kpiMonthLiquidTrucks" class="text-[10px] text-slate-500 mt-0.5">0 شاحنة</div>
+                        </div>
+                        <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-100">
+                            <div class="text-[11px] text-slate-500 font-semibold mb-1">الغاز (الشهر)</div>
+                            <div id="kpiMonthGas" class="text-base md:text-lg font-bold text-emerald-700 truncate">0 طن</div>
+                            <div id="kpiMonthGasTrucks" class="text-[10px] text-slate-500 mt-0.5">0 شاحنة</div>
+                        </div>
+                        <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-100">
+                            <div class="text-[11px] text-slate-500 font-semibold mb-1">أعلى جهة (ضمن الفلتر)</div>
+                            <div id="kpiTopBenf" class="text-sm md:text-base font-bold text-slate-800 truncate">-</div>
+                            <div id="kpiDailyAvg" class="text-[10px] text-slate-500 mt-0.5">متوسط يومي: -</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- بطاقة الفلترة والبحث والتصدير -->
                 <div class="bg-white p-4 md:p-5 rounded-2xl shadow-md mb-4 border border-slate-100 no-print">
                     <div class="flex justify-between items-center border-b pb-2 mb-3">
-                        <h2 class="text-base font-bold text-slate-800">فلترة التقرير</h2>
+                        <h2 class="text-base font-bold text-slate-800">فلترة وبحث التقرير</h2>
                         <span id="recordsCountBadge" class="text-xs font-bold bg-blue-50 text-blue-700 px-2.5 py-1 rounded-full">0 حركة</span>
+                    </div>
+
+                    <!-- شريط البحث الفوري -->
+                    <div class="mb-3">
+                        <input type="search" id="reportSearchInput" oninput="onSearchInput()" placeholder="🔍 بحث سريع برقم المعاملة، الجهة، الصنف، التاريخ، أو الملاحظات..." class="w-full border border-slate-300 px-3.5 py-2.5 rounded-xl text-xs md:text-sm bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 mb-2.5">
@@ -329,6 +390,18 @@
                         </div>
                     </div>
 
+                    <!-- خيارات إضافية مرنة للتقرير (تحافظ على الشكل الكلاسيكي عند عدم تفعيلها) -->
+                    <div class="flex flex-wrap items-center gap-4 mb-3 px-2 py-2 bg-slate-50 rounded-xl border border-slate-200 text-xs">
+                        <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
+                            <input type="checkbox" id="optShowBenfSummary" onchange="renderCurrentReportView()" class="w-4 h-4 accent-blue-600 rounded">
+                            <span>إظهار ملخص حسب الجهة المستفيدة</span>
+                        </label>
+                        <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
+                            <input type="checkbox" id="optShowNotesCol" onchange="renderCurrentReportView()" class="w-4 h-4 accent-blue-600 rounded">
+                            <span>إظهار عمود الملاحظات</span>
+                        </label>
+                    </div>
+
                     <div class="flex gap-2 mb-3">
                         <button type="button" onclick="generateReport(false)" class="flex-1 bg-slate-800 text-white font-bold py-2.5 rounded-xl hover:bg-slate-900 active:scale-98 transition text-sm shadow">تحديث التقرير</button>
                         <button type="button" onclick="resetReportFilters()" class="bg-slate-200 text-slate-700 font-bold px-4 py-2.5 rounded-xl hover:bg-slate-300 transition text-xs md:text-sm">إعادة ضبط</button>
@@ -352,7 +425,18 @@
                     </div>
 
                     <div class="mb-6">
-                        <h3 class="font-bold text-sm mb-2 text-gray-700 avoid-break">تفاصيل الحركات</h3>
+                        <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
+                            <h3 class="font-bold text-sm text-gray-700 avoid-break">تفاصيل الحركات</h3>
+                            <!-- شريط التحكم بترقيم الصفحات على الشاشة فقط -->
+                            <div id="paginationBarTop" class="flex items-center gap-2 text-xs no-print">
+                                <span id="paginationInfo" class="text-slate-500 font-semibold"></span>
+                                <select id="pageSizeSelect" onchange="onPageSizeChange()" class="border border-slate-300 rounded-lg px-2 py-1 text-xs bg-slate-50 font-semibold">
+                                    <option value="50" selected>50 / صفحة</option>
+                                    <option value="100">100 / صفحة</option>
+                                    <option value="0">عرض الكل</option>
+                                </select>
+                            </div>
+                        </div>
                         <div class="overflow-x-auto">
                             <table class="w-full text-xs text-center border-collapse border border-gray-300">
                                 <thead>
@@ -363,11 +447,18 @@
                                         <th class="border border-gray-300 p-2">الصنف</th>
                                         <th class="border border-gray-300 p-2">عدد الشاحنات</th>
                                         <th class="border border-gray-300 p-2">الكمية</th>
+                                        <th id="thNotesCol" class="border border-gray-300 p-2 hidden">ملاحظات</th>
                                         <th class="border border-gray-300 p-2 admin-only hidden no-print">إجراء</th>
                                     </tr>
                                 </thead>
                                 <tbody id="reportTableBody"></tbody>
                             </table>
+                        </div>
+                        <!-- أزرار التنقل بين صفحات الجدول على الشاشة -->
+                        <div id="paginationControls" class="hidden flex justify-center items-center gap-2 mt-3 no-print">
+                            <button type="button" id="btnPrevPage" onclick="changeReportPage(-1)" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-bold disabled:opacity-40">السابق</button>
+                            <span id="pageNumberBadge" class="text-xs font-bold text-slate-700 px-2"></span>
+                            <button type="button" id="btnNextPage" onclick="changeReportPage(1)" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-bold disabled:opacity-40">التالي</button>
                         </div>
                     </div>
 
@@ -383,6 +474,25 @@
                                     </tr>
                                 </thead>
                                 <tbody id="summaryTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- ملخص إضافي اختياري حسب الجهة المستفيدة -->
+                    <div id="benfSummarySection" class="mb-6 avoid-break hidden">
+                        <h3 class="font-bold text-sm mb-2 text-emerald-800">إجمالي الكمية وعدد الشاحنات حسب الجهة المستفيدة والصنف</h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs text-center border-collapse border border-gray-300">
+                                <thead>
+                                    <tr class="bg-emerald-50 text-emerald-900 font-bold">
+                                        <th class="border border-gray-300 p-2">الجهة المستفيدة</th>
+                                        <th class="border border-gray-300 p-2">الصنف</th>
+                                        <th class="border border-gray-300 p-2">عدد الحركات</th>
+                                        <th class="border border-gray-300 p-2">إجمالي الشاحنات</th>
+                                        <th class="border border-gray-300 p-2">إجمالي الكمية</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="benfSummaryTableBody"></tbody>
                             </table>
                         </div>
                     </div>
@@ -418,6 +528,33 @@
 
             <!-- تبويب الإعدادات -->
             <div id="settings-tab" class="hidden no-print max-w-2xl mx-auto" style="display: none;">
+
+                <!-- النسخ الاحتياطي والاستعادة الكاملة (JSON) -->
+                <div class="bg-blue-50 p-4 rounded-2xl shadow-sm mb-4 border border-blue-200">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-sm font-bold text-blue-950 mb-0.5">🛡️ النسخ الاحتياطي والاستعادة الكاملة (JSON)</h2>
+                            <p class="text-[11px] text-blue-800">احفظ نسخة كاملة من جميع بيانات السحابة على جهازك قبل أي تطوير مستقبلي</p>
+                        </div>
+                        <div class="flex gap-2 shrink-0">
+                            <button type="button" onclick="exportJsonBackup()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-sm">تنزيل نسخة احتياطية</button>
+                            <input type="file" id="jsonBackupImporter" accept=".json" class="hidden" onchange="restoreJsonBackup(event)">
+                            <button type="button" onclick="document.getElementById('jsonBackupImporter').click()" class="bg-white hover:bg-slate-100 text-blue-900 border border-blue-300 text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-sm">استعادة نسخة</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- أداة فحص جودة البيانات الحالية (للقراءة فقط) -->
+                <div class="bg-amber-50 p-4 rounded-2xl shadow-sm mb-4 border border-amber-200">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-sm font-bold text-amber-950 mb-0.5">🔎 فحص سلامة وجودة السجلات</h2>
+                            <p class="text-[11px] text-amber-800">يكشف الأرقام المكررة والوحدات المخالفة والكميات الشاذة دون أي تعديل تلقائي</p>
+                        </div>
+                        <button type="button" onclick="runDataQualityAudit()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm shrink-0">فحص السجلات الآن</button>
+                    </div>
+                    <div id="dataQualityResults" class="hidden mt-3 pt-3 border-t border-amber-200 text-xs space-y-2"></div>
+                </div>
 
                 <!-- استيراد ملف Excel في الإعدادات مع منع التكرار -->
                 <div class="bg-emerald-50 p-4 rounded-2xl shadow-sm mb-4 border border-emerald-200 flex items-center justify-between gap-2">
@@ -485,6 +622,56 @@
         let lastCloudSyncAt = 0;
         let isSavingData = false;
         let toastTimer = null;
+        let searchDebounceTimer = null;
+        let currentReportPage = 1;
+        let reportPageSize = 50;
+        let savedPageSizeBeforePrint = null;
+
+        // --- محمّل كسول للمكتبات الثقيلة (Lazy Loading) لتسريع فتح التطبيق ---
+        const scriptLoadCache = {};
+        function loadScriptOnce(src, checkReady) {
+            if (checkReady()) return Promise.resolve();
+            if (scriptLoadCache[src]) return scriptLoadCache[src];
+            scriptLoadCache[src] = new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = src;
+                s.async = true;
+                s.onload = () => checkReady() ? resolve() : reject(new Error('Library loaded but global missing: ' + src));
+                s.onerror = () => {
+                    delete scriptLoadCache[src];
+                    reject(new Error('Failed to load script: ' + src));
+                };
+                document.head.appendChild(s);
+            });
+            return scriptLoadCache[src];
+        }
+
+        async function ensureExcelLib() {
+            if (window.XLSX) return;
+            showToast('جاري تحميل محرك Excel...', 'info');
+            await loadScriptOnce(
+                'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js',
+                () => typeof window.XLSX !== 'undefined'
+            );
+        }
+
+        async function ensurePdfLibs() {
+            if (window.html2canvas && window.jspdf) return;
+            const titleEl = document.getElementById('pdfOverlayTitle');
+            const progressEl = document.getElementById('pdfProgressText');
+            if (titleEl) titleEl.textContent = 'جاري تحميل محرك PDF...';
+            if (progressEl) progressEl.textContent = 'يتم التحميل مرة واحدة فقط لهذه الجلسة';
+            await Promise.all([
+                loadScriptOnce(
+                    'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
+                    () => typeof window.html2canvas === 'function'
+                ),
+                loadScriptOnce(
+                    'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+                    () => typeof window.jspdf !== 'undefined'
+                )
+            ]);
+        }
 
         function showToast(message, type = 'success') {
             const box = document.getElementById('toastBox');
@@ -532,6 +719,92 @@
                 .replace(/'/g, '&#39;');
         }
 
+        function isGasType(typeStr) {
+            const s = String(typeStr || '');
+            return s.includes('غاز') || s.includes('الغاز');
+        }
+
+        function getExpectedUnitForType(typeStr) {
+            return isGasType(typeStr) ? 'طن' : 'لتر';
+        }
+
+        // فحص منطقي موحّد للوحدة ومتوسط الحمولة لكل شاحنة
+        function evaluateEntryAnomalies(type, unit, qty, trucks) {
+            const warnings = [];
+            const expectedUnit = getExpectedUnitForType(type);
+            if (type && unit && unit !== expectedUnit) {
+                warnings.push(`الوحدة المختارة (${unit}) لا تطابق الوحدة المعتادة لصنف "${type}" وهي (${expectedUnit}).`);
+            }
+            if (qty > 0 && trucks > 0) {
+                const perTruck = qty / trucks;
+                if (isGasType(type)) {
+                    if (perTruck < 15000 || perTruck > 25000) {
+                        warnings.push(`متوسط حمولة الشاحنة للغاز غير معتاد: (${formatNumber(Math.round(perTruck))} ${unit}/شاحنة)، والمعتاد بين 15,000 و25,000.`);
+                    }
+                } else {
+                    if (perTruck < 15000 || perTruck > 55000) {
+                        warnings.push(`متوسط حمولة الشاحنة لصنف "${type}" غير معتاد: (${formatNumber(Math.round(perTruck))} ${unit}/شاحنة)، والمعتاد بين 15,000 و55,000.`);
+                    }
+                }
+            }
+            return warnings;
+        }
+
+        function updateLiveValidationHint() {
+            const hintBox = document.getElementById('liveValidationHint');
+            if (!hintBox) return;
+
+            const type = document.getElementById('typeInput').value || '';
+            const unit = document.getElementById('unitInput').value || '';
+            const qty = parseFloat(document.getElementById('quantityInput').value);
+            const trucks = parseInt(document.getElementById('trucksInput').value, 10);
+
+            if (!qty || isNaN(qty) || qty <= 0 || !trucks || isNaN(trucks) || trucks <= 0) {
+                const expectedUnit = getExpectedUnitForType(type);
+                if (type && unit && unit !== expectedUnit) {
+                    hintBox.className = 'mb-4 text-xs rounded-xl px-3.5 py-2.5 border font-semibold bg-amber-50 border-amber-300 text-amber-800';
+                    hintBox.textContent = `⚠️ تنبيه وحدة: الصنف "${type}" يُسجّل عادةً بوحدة (${expectedUnit}) وليس (${unit}).`;
+                } else {
+                    hintBox.classList.add('hidden');
+                }
+                return;
+            }
+
+            const perTruck = Math.round(qty / trucks);
+            const warnings = evaluateEntryAnomalies(type, unit, qty, trucks);
+            if (warnings.length > 0) {
+                hintBox.className = 'mb-4 text-xs rounded-xl px-3.5 py-2.5 border font-semibold bg-amber-50 border-amber-300 text-amber-900';
+                hintBox.textContent = `⚠️ ${warnings[0]}`;
+            } else {
+                hintBox.className = 'mb-4 text-xs rounded-xl px-3.5 py-2.5 border font-semibold bg-emerald-50 border-emerald-200 text-emerald-800';
+                hintBox.textContent = `✓ متوسط الحمولة: ${formatNumber(perTruck)} ${unit} / شاحنة (ضمن النطاق الطبيعي)`;
+            }
+        }
+
+        function showSmartWarningModal(warnings, title = 'تنبيه تدقيق قبل الحفظ') {
+            return new Promise((resolve) => {
+                const modal = document.getElementById('smartWarnModal');
+                const list = document.getElementById('smartWarnList');
+                const titleEl = document.getElementById('smartWarnTitle');
+                const cancelBtn = document.getElementById('smartWarnCancelBtn');
+                const proceedBtn = document.getElementById('smartWarnProceedBtn');
+
+                titleEl.textContent = title;
+                list.innerHTML = warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('');
+                modal.classList.remove('hidden');
+
+                function cleanup(result) {
+                    modal.classList.add('hidden');
+                    cancelBtn.onclick = null;
+                    proceedBtn.onclick = null;
+                    resolve(result);
+                }
+
+                cancelBtn.onclick = () => cleanup(false);
+                proceedBtn.onclick = () => cleanup(true);
+            });
+        }
+
         function normalizeExcelDate(val) {
             if (val === undefined || val === null) return '';
             if (typeof val === 'number' && window.XLSX && XLSX.SSF && XLSX.SSF.parse_date_code) {
@@ -552,7 +825,6 @@
             return s;
         }
 
-        // نافذة آمنة ومخفية للتحقق من كلمة مرور المدير
         function verifyAdminPassword(title = 'تأكيد صلاحية المدير', desc = 'أدخل كلمة المرور لاعتماد هذا الإجراء الإداري:') {
             return new Promise((resolve) => {
                 const modal = document.getElementById('adminPassModal');
@@ -637,7 +909,7 @@
             }
         }
 
-        // قراءة آمنة من السحابة فقط مع كاش ذكي (15 ثانية) لتسريع التنقل، وإجبار التحديث قبل أي حفظ
+        // قراءة آمنة من السحابة فقط — لا تكتب فوق بيانات Firebase مطلقاً
         async function loadCloudToLocal(force = false) {
             if (!force && lastCloudSyncAt && (Date.now() - lastCloudSyncAt < 15000)) {
                 return true;
@@ -894,6 +1166,7 @@
             if (tabId === 'input-tab' && !document.getElementById('editingTxnId').value) {
                 document.getElementById('dateInput').value = getTodayString();
                 document.getElementById('trucksInput').value = "1";
+                updateLiveValidationHint();
             }
 
             if (tabId === 'report-tab') {
@@ -908,6 +1181,248 @@
                     renderUsersTable();
                 }
             }
+        }
+
+        // --- النسخ الاحتياطي والاستعادة الكاملة (JSON) ---
+        async function exportJsonBackup() {
+            const synced = await loadCloudToLocal(true);
+            if (!synced) {
+                if (!confirm('تعذر تحديث السحابة الآن. هل تريد تنزيل نسخة من البيانات المحفوظة محلياً؟')) return;
+            }
+            const payload = {
+                app: 'fuel-app',
+                version: 'phase1',
+                exportedAt: new Date().toISOString(),
+                exportedBy: currentUser ? currentUser.name : 'unknown',
+                data: {
+                    appUsers: JSON.parse(localStorage.getItem('appUsers')) || [],
+                    beneficiaries: JSON.parse(localStorage.getItem('beneficiaries')) || [],
+                    fuelTypes: JSON.parse(localStorage.getItem('fuelTypes')) || [],
+                    fuelData: JSON.parse(localStorage.getItem('fuelData')) || []
+                }
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const now = new Date();
+            const stamp = `${getTodayString()}_${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}`;
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `نسخة_احتياطية_محروقات_${stamp}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`تم تنزيل النسخة الاحتياطية (${payload.data.fuelData.length} سجل)`);
+        }
+
+        async function restoreJsonBackup(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    const d = parsed && parsed.data ? parsed.data : null;
+                    if (!d || !Array.isArray(d.fuelData) || !Array.isArray(d.appUsers) || !Array.isArray(d.beneficiaries) || !Array.isArray(d.fuelTypes)) {
+                        event.target.value = '';
+                        return alert('ملف النسخة الاحتياطية غير صالح أو تالف.');
+                    }
+
+                    const okPass = await verifyAdminPassword(
+                        'تأكيد استعادة النسخة الاحتياطية',
+                        `سيتم استبدال بيانات السحابة بهذه النسخة (${d.fuelData.length} حركة، ${d.beneficiaries.length} جهة، ${d.fuelTypes.length} صنف). أدخل كلمة مرور المدير:`
+                    );
+                    if (!okPass) {
+                        event.target.value = '';
+                        return;
+                    }
+
+                    if (!confirm('تأكيد نهائي: هل أنت متأكد من استعادة هذه النسخة الاحتياطية؟')) {
+                        event.target.value = '';
+                        return;
+                    }
+
+                    const ok1 = await saveCloudData('appUsers', d.appUsers);
+                    const ok2 = await saveCloudData('beneficiaries', d.beneficiaries);
+                    const ok3 = await saveCloudData('fuelTypes', d.fuelTypes);
+                    const ok4 = await saveCloudData('fuelData', d.fuelData);
+
+                    if (ok1 && ok2 && ok3 && ok4) {
+                        localStorage.setItem('appUsers', JSON.stringify(d.appUsers));
+                        localStorage.setItem('beneficiaries', JSON.stringify(d.beneficiaries));
+                        localStorage.setItem('fuelTypes', JSON.stringify(d.fuelTypes));
+                        localStorage.setItem('fuelData', JSON.stringify(d.fuelData));
+                        renderUsersTable();
+                        renderSettingsList('fuelTypes', 'fuelTypesList');
+                        renderSettingsList('beneficiaries', 'beneficiariesList');
+                        updateSelectOptions(false);
+                        showToast('تمت استعادة النسخة الاحتياطية بنجاح');
+                    }
+                } catch (err) {
+                    console.error(err);
+                    alert('تعذر قراءة ملف JSON.');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file, 'utf-8');
+        }
+
+        // --- أداة فحص سلامة البيانات الحالية (للقراءة فقط) ---
+        async function runDataQualityAudit() {
+            await loadCloudToLocal(true);
+            const data = (JSON.parse(localStorage.getItem('fuelData')) || []).filter(r => r && !r.isDeleted);
+            const container = document.getElementById('dataQualityResults');
+            if (!container) return;
+
+            const dupSerialMap = {};
+            const exactDupMap = {};
+            const unitIssues = [];
+            const outlierIssues = [];
+
+            data.forEach(item => {
+                const sKey = String(item.serialNo ?? '');
+                if (sKey) {
+                    if (!dupSerialMap[sKey]) dupSerialMap[sKey] = [];
+                    dupSerialMap[sKey].push(item);
+                }
+
+                const eKey = `${String(item.date).trim()}|${String(item.beneficiary).trim()}|${String(item.type).trim()}|${Math.round(Number(item.quantity || 0) * 100)}`;
+                if (!exactDupMap[eKey]) exactDupMap[eKey] = [];
+                exactDupMap[eKey].push(item);
+
+                const expectedUnit = getExpectedUnitForType(item.type);
+                if (item.unit && item.unit !== expectedUnit) {
+                    unitIssues.push(item);
+                }
+
+                const qty = Number(item.quantity) || 0;
+                const trucks = parseInt(item.trucks, 10) || 1;
+                const perTruck = qty / trucks;
+                if (isGasType(item.type)) {
+                    if (perTruck < 15000 || perTruck > 25000) outlierIssues.push({ item, perTruck });
+                } else {
+                    if (perTruck < 15000 || perTruck > 55000) outlierIssues.push({ item, perTruck });
+                }
+            });
+
+            const dupSerialGroups = Object.entries(dupSerialMap).filter(([, arr]) => arr.length > 1);
+            const exactDupGroups = Object.entries(exactDupMap).filter(([, arr]) => arr.length > 1);
+
+            let html = '';
+            if (dupSerialGroups.length === 0 && exactDupGroups.length === 0 && unitIssues.length === 0 && outlierIssues.length === 0) {
+                html = `<div class="bg-emerald-100 text-emerald-900 p-3 rounded-xl font-bold">✓ جميع السجلات (${data.length} حركة) سليمة ولا توجد أي ملاحظات أو شذوذ.</div>`;
+            } else {
+                if (unitIssues.length > 0) {
+                    html += `<div class="bg-white p-3 rounded-xl border border-amber-200">
+                        <div class="font-bold text-amber-900 mb-1.5">وحدات قياس غير مطابقة للصنف (${unitIssues.length}):</div>
+                        <ul class="space-y-1">${unitIssues.map(r => `
+                            <li class="flex justify-between items-center gap-2 py-1 border-b border-slate-100 last:border-0">
+                                <span>معاملة <b>#${escapeHtml(r.serialNo)}</b> (${escapeHtml(r.date)}) — ${escapeHtml(r.type)}: <b>${formatNumber(r.quantity)} ${escapeHtml(r.unit)}</b></span>
+                                <button type="button" data-action="edit-txn" data-id="${escapeHtml(r.id)}" class="text-blue-600 font-bold shrink-0 hover:underline">✏️ تعديل</button>
+                            </li>
+                        `).join('')}</ul>
+                    </div>`;
+                }
+                if (outlierIssues.length > 0) {
+                    html += `<div class="bg-white p-3 rounded-xl border border-amber-200">
+                        <div class="font-bold text-amber-900 mb-1.5">حمولات شاذة لكل شاحنة (${outlierIssues.length}):</div>
+                        <ul class="space-y-1">${outlierIssues.map(({ item: r, perTruck }) => `
+                            <li class="flex justify-between items-center gap-2 py-1 border-b border-slate-100 last:border-0">
+                                <span>معاملة <b>#${escapeHtml(r.serialNo)}</b> (${escapeHtml(r.date)} | ${escapeHtml(r.beneficiary)}): ${formatNumber(r.quantity)} ${escapeHtml(r.unit)} / ${r.trucks} شاحنة (المتوسط ${formatNumber(Math.round(perTruck))})</span>
+                                <button type="button" data-action="edit-txn" data-id="${escapeHtml(r.id)}" class="text-blue-600 font-bold shrink-0 hover:underline">✏️ تعديل</button>
+                            </li>
+                        `).join('')}</ul>
+                    </div>`;
+                }
+                if (exactDupGroups.length > 0) {
+                    html += `<div class="bg-white p-3 rounded-xl border border-red-200">
+                        <div class="font-bold text-red-800 mb-1.5">حركات متطابقة تماماً (تكرار محتمل — ${exactDupGroups.length} مجموعات):</div>
+                        <ul class="space-y-1">${exactDupGroups.map(([, arr]) => `
+                            <li class="py-1 border-b border-slate-100 last:border-0">
+                                أرقام المعاملات: <b>${arr.map(x => '#' + escapeHtml(x.serialNo)).join(' و ')}</b> — ${escapeHtml(arr[0].date)} | ${escapeHtml(arr[0].beneficiary)} | ${escapeHtml(arr[0].type)} | ${formatNumber(arr[0].quantity)}
+                            </li>
+                        `).join('')}</ul>
+                    </div>`;
+                }
+                if (dupSerialGroups.length > 0) {
+                    html += `<div class="bg-white p-3 rounded-xl border border-slate-200">
+                        <div class="font-bold text-slate-800 mb-1.5">أرقام معاملات متسلسلة مكررة (${dupSerialGroups.length}):</div>
+                        <div class="text-slate-600">${dupSerialGroups.map(([s, arr]) => `الرقم <b>#${escapeHtml(s)}</b> (${arr.length} مرات)`).join(' • ')}</div>
+                    </div>`;
+                }
+            }
+
+            container.innerHTML = html;
+            container.classList.remove('hidden');
+        }
+
+        // --- لوحة المؤشرات السريعة (Dashboard) ---
+        function toggleDashboardPanel() {
+            const panel = document.getElementById('dashboardCards');
+            const btn = document.getElementById('toggleDashboardBtn');
+            if (!panel || !btn) return;
+            const hidden = panel.classList.toggle('hidden');
+            btn.textContent = hidden ? 'إظهار المؤشرات' : 'إخفاء المؤشرات';
+        }
+
+        function updateDashboardKPIs(filteredData) {
+            const allActive = (JSON.parse(localStorage.getItem('fuelData')) || []).filter(item => item && !item.isDeleted);
+
+            // تحديد الشهر الأحدث الذي يحتوي على بيانات (الشهر الحالي أو آخر شهر مسجل)
+            const todayYM = getTodayString().slice(0, 7);
+            const months = [...new Set(allActive.map(r => String(r.date || '').slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)))].sort();
+            const targetYM = months.includes(todayYM) ? todayYM : (months[months.length - 1] || todayYM);
+
+            const [y, m] = targetYM.split('-').map(Number);
+            const prevDate = new Date(y, m - 2, 1);
+            const prevYM = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+
+            const curMonthData = allActive.filter(r => String(r.date || '').startsWith(targetYM));
+            const prevMonthData = allActive.filter(r => String(r.date || '').startsWith(prevYM));
+
+            let liquidQty = 0, liquidTrucks = 0, gasQty = 0, gasTrucks = 0;
+            curMonthData.forEach(r => {
+                const q = Number(r.quantity) || 0;
+                const t = parseInt(r.trucks, 10) || 1;
+                if (isGasType(r.type)) {
+                    gasQty += q;
+                    gasTrucks += t;
+                } else {
+                    liquidQty += q;
+                    liquidTrucks += t;
+                }
+            });
+
+            const monthLabelEl = document.getElementById('dashboardMonthLabel');
+            if (monthLabelEl) monthLabelEl.textContent = `ملخص شهر ${targetYM} (مقارنة بشهر ${prevYM})`;
+
+            document.getElementById('kpiMonthTxns').textContent = `${formatNumber(curMonthData.length)} حركة`;
+            const diff = curMonthData.length - prevMonthData.length;
+            const diffText = prevMonthData.length > 0
+                ? `${diff >= 0 ? '+' : ''}${diff} مقارنة بالشهر السابق (${prevMonthData.length})`
+                : 'لا توجد بيانات للشهر السابق';
+            document.getElementById('kpiMonthDiff').textContent = diffText;
+
+            document.getElementById('kpiMonthLiquid').textContent = `${formatNumber(liquidQty)} لتر`;
+            document.getElementById('kpiMonthLiquidTrucks').textContent = `${formatNumber(liquidTrucks)} شاحنة`;
+
+            document.getElementById('kpiMonthGas').textContent = `${formatNumber(gasQty)} طن`;
+            document.getElementById('kpiMonthGasTrucks').textContent = `${formatNumber(gasTrucks)} شاحنة`;
+
+            // أعلى جهة ومتوسط يومي ضمن الفلتر الحالي
+            const benfCounts = {};
+            const uniqueDates = new Set();
+            filteredData.forEach(r => {
+                const b = r.beneficiary || 'غير محدد';
+                benfCounts[b] = (benfCounts[b] || 0) + (parseInt(r.trucks, 10) || 1);
+                if (r.date) uniqueDates.add(r.date);
+            });
+            const topEntry = Object.entries(benfCounts).sort((a, b) => b[1] - a[1])[0];
+            document.getElementById('kpiTopBenf').textContent = topEntry ? `${topEntry[0]} (${formatNumber(topEntry[1])} شاحنة)` : '-';
+
+            const dailyAvg = uniqueDates.size > 0 ? (filteredData.length / uniqueDates.size).toFixed(1) : '0';
+            document.getElementById('kpiDailyAvg').textContent = `متوسط يومي: ${dailyAvg} حركة (${uniqueDates.size} يوم عمل)`;
         }
 
         // --- إدارة القوائم المنسدلة متعددة الاختيارات ---
@@ -936,7 +1451,6 @@
                 benfDropdown.classList.add('hidden');
             }
 
-            // تفويض آمن لأزرار التعديل والحذف
             const actionBtn = e.target.closest('button[data-action]');
             if (!actionBtn) return;
             const action = actionBtn.dataset.action;
@@ -944,6 +1458,22 @@
             else if (action === 'delete-txn') deleteRecord(actionBtn.dataset.id);
             else if (action === 'delete-user') deleteUser(actionBtn.dataset.id);
             else if (action === 'delete-setting') deleteSetting(actionBtn.dataset.key, Number(actionBtn.dataset.index));
+        });
+
+        // ضمان طباعة كافة الصفوف عند استخدام window.print حتى لو كان ترقيم الصفحات مفعلاً على الشاشة
+        window.addEventListener('beforeprint', function() {
+            if (reportPageSize !== 0) {
+                savedPageSizeBeforePrint = reportPageSize;
+                reportPageSize = 0;
+                renderCurrentReportView();
+            }
+        });
+        window.addEventListener('afterprint', function() {
+            if (savedPageSizeBeforePrint !== null) {
+                reportPageSize = savedPageSizeBeforePrint;
+                savedPageSizeBeforePrint = null;
+                renderCurrentReportView();
+            }
         });
 
         function onAllTypesToggle(checkbox) {
@@ -1006,9 +1536,30 @@
             return selected.length === 0 ? null : selected;
         }
 
+        function onSearchInput() {
+            clearTimeout(searchDebounceTimer);
+            searchDebounceTimer = setTimeout(() => {
+                currentReportPage = 1;
+                renderCurrentReportView();
+            }, 150);
+        }
+
+        function onPageSizeChange() {
+            reportPageSize = parseInt(document.getElementById('pageSizeSelect').value, 10) || 0;
+            currentReportPage = 1;
+            renderCurrentReportView();
+        }
+
+        function changeReportPage(delta) {
+            currentReportPage += delta;
+            renderCurrentReportView();
+        }
+
         function resetReportFilters() {
             document.getElementById('startDate').value = '';
             document.getElementById('endDate').value = '';
+            document.getElementById('reportSearchInput').value = '';
+            currentReportPage = 1;
             const allTypes = document.getElementById('cb-all-types');
             const allBenfs = document.getElementById('cb-all-benfs');
             if (allTypes) {
@@ -1019,7 +1570,7 @@
                 allBenfs.checked = true;
                 onAllBenfsToggle(allBenfs);
             }
-            generateReport(true);
+            renderCurrentReportView();
             showToast('تمت إعادة ضبط الفلاتر', 'info');
         }
 
@@ -1083,7 +1634,7 @@
 
         function updateUnitBasedOnType() {
             const typeValue = document.getElementById('typeInput').value || "";
-            document.getElementById('unitInput').value = (typeValue.includes("غاز") || typeValue.includes("الغاز")) ? "طن" : "لتر";
+            document.getElementById('unitInput').value = getExpectedUnitForType(typeValue);
         }
 
         function renderSettingsList(key, listId) {
@@ -1155,25 +1706,26 @@
             e.preventDefault();
             if (isSavingData) return;
 
+            const dateVal = document.getElementById('dateInput').value;
+            const benfVal = document.getElementById('beneficiaryInput').value;
+            const typeVal = document.getElementById('typeInput').value;
+            const unitVal = document.getElementById('unitInput').value;
             const qtyVal = parseFloat(document.getElementById('quantityInput').value);
             const trucksVal = parseInt(document.getElementById('trucksInput').value, 10) || 1;
+            const notesVal = (document.getElementById('notesInput').value || '').trim();
+
             if (isNaN(qtyVal) || qtyVal <= 0) {
                 return showToast('يرجى إدخال كمية صحيحة أكبر من صفر', 'error');
             }
 
             const editingId = document.getElementById('editingTxnId').value;
-            if (editingId) {
-                const okPass = await verifyAdminPassword('اعتماد تعديل معاملة', 'أدخل كلمة مرور المدير لاعتماد هذا التعديل:');
-                if (!okPass) return;
-            }
 
             isSavingData = true;
             const submitBtn = document.getElementById('submitBtn');
             submitBtn.disabled = true;
-            submitBtn.textContent = 'جاري الحفظ في السحابة...';
+            submitBtn.textContent = 'جاري التحقق والمزامنة...';
 
             try {
-                // إجبار جلب أحدث بيانات السحابة أولاً لحماية إدخالات المستخدمين الآخرين
                 const synced = await loadCloudToLocal(true);
                 if (!synced) {
                     alert('تعذر المزامنة مع السحابة قبل الحفظ. يرجى التحقق من الإنترنت والمحاولة مرة أخرى حتى لا تتعارض البيانات.');
@@ -1182,7 +1734,31 @@
 
                 let data = JSON.parse(localStorage.getItem('fuelData')) || [];
 
+                // التدقيق الذكي: الوحدة + الحمولة الشاذة + منع التكرار
+                const warnings = evaluateEntryAnomalies(typeVal, unitVal, qtyVal, trucksVal);
+                if (!editingId) {
+                    const dupRecord = data.find(r =>
+                        r && !r.isDeleted &&
+                        String(r.date).trim() === String(dateVal).trim() &&
+                        String(r.beneficiary).trim() === String(benfVal).trim() &&
+                        String(r.type).trim() === String(typeVal).trim() &&
+                        Math.abs(Number(r.quantity) - qtyVal) < 0.01
+                    );
+                    if (dupRecord) {
+                        warnings.unshift(`توجد معاملة مطابقة مسجّلة مسبقاً برقم (#${dupRecord.serialNo}) بنفس التاريخ والجهة والصنف والكمية (${formatNumber(qtyVal)} ${dupRecord.unit || ''}).`);
+                    }
+                }
+
+                if (warnings.length > 0) {
+                    const proceed = await showSmartWarningModal(warnings);
+                    if (!proceed) return;
+                }
+
                 if (editingId) {
+                    const okPass = await verifyAdminPassword('اعتماد تعديل معاملة', 'أدخل كلمة مرور المدير لاعتماد هذا التعديل:');
+                    if (!okPass) return;
+
+                    submitBtn.textContent = 'جاري الحفظ في السحابة...';
                     const oldRecordIndex = data.findIndex(r => String(r.id) === String(editingId) && !r.isDeleted);
                     if (oldRecordIndex > -1) {
                         const oldRecord = data[oldRecordIndex];
@@ -1191,22 +1767,23 @@
                         data[oldRecordIndex].status = 'edited';
                         data[oldRecordIndex].actionBy = currentUser.name;
                         data[oldRecordIndex].actionTime = new Date().toLocaleString('ar-EG');
-                        data[oldRecordIndex].oldData = `${oldRecord.date} | ${oldRecord.beneficiary} | ${oldRecord.type} | ${formatNumber(oldRecord.trucks || 1)} شاحنات | ${formatNumber(oldRecord.quantity)} ${oldRecord.unit}`;
-                        data[oldRecordIndex].newData = `${document.getElementById('dateInput').value} | ${document.getElementById('beneficiaryInput').value} | ${document.getElementById('typeInput').value} | ${formatNumber(trucksVal)} شاحنات | ${formatNumber(qtyVal)} ${document.getElementById('unitInput').value}`;
+                        data[oldRecordIndex].oldData = `${oldRecord.date} | ${oldRecord.beneficiary} | ${oldRecord.type} | ${formatNumber(oldRecord.trucks || 1)} شاحنات | ${formatNumber(oldRecord.quantity)} ${oldRecord.unit}${oldRecord.notes ? ' | ' + oldRecord.notes : ''}`;
+                        data[oldRecordIndex].newData = `${dateVal} | ${benfVal} | ${typeVal} | ${formatNumber(trucksVal)} شاحنات | ${formatNumber(qtyVal)} ${unitVal}${notesVal ? ' | ' + notesVal : ''}`;
 
                         const newRecord = {
                             id: Date.now().toString(),
                             serialNo: oldRecord.serialNo,
-                            date: document.getElementById('dateInput').value,
-                            beneficiary: document.getElementById('beneficiaryInput').value,
-                            type: document.getElementById('typeInput').value,
+                            date: dateVal,
+                            beneficiary: benfVal,
+                            type: typeVal,
                             trucks: trucksVal,
                             quantity: qtyVal,
-                            unit: document.getElementById('unitInput').value,
+                            unit: unitVal,
                             addedBy: currentUser.name,
                             isDeleted: false,
                             status: 'active'
                         };
+                        if (notesVal) newRecord.notes = notesVal;
                         data.push(newRecord);
                     }
                     const saved = await saveCloudData('fuelData', data);
@@ -1216,23 +1793,25 @@
                         cancelEdit();
                     }
                 } else {
-                    const activeTransactions = data.filter(r => !r.isDeleted);
+                    submitBtn.textContent = 'جاري الحفظ في السحابة...';
+                    const activeTransactions = data.filter(r => r && !r.isDeleted);
                     const maxSerial = activeTransactions.reduce((max, r) => Math.max(max, Number(r.serialNo) || 0), 0);
                     const nextSerial = Math.max(activeTransactions.length + 1, maxSerial + 1);
 
                     const newRecord = {
                         id: Date.now().toString(),
                         serialNo: nextSerial,
-                        date: document.getElementById('dateInput').value,
-                        beneficiary: document.getElementById('beneficiaryInput').value,
-                        type: document.getElementById('typeInput').value,
+                        date: dateVal,
+                        beneficiary: benfVal,
+                        type: typeVal,
                         trucks: trucksVal,
                         quantity: qtyVal,
-                        unit: document.getElementById('unitInput').value,
+                        unit: unitVal,
                         addedBy: currentUser.name,
                         isDeleted: false,
                         status: 'active'
                     };
+                    if (notesVal) newRecord.notes = notesVal;
                     data.push(newRecord);
                     const saved = await saveCloudData('fuelData', data);
                     if (saved) {
@@ -1240,7 +1819,9 @@
                         showToast(`تم الحفظ بنجاح (معاملة رقم ${nextSerial})`);
                         document.getElementById('quantityInput').value = "";
                         document.getElementById('trucksInput').value = "1";
+                        document.getElementById('notesInput').value = "";
                         document.getElementById('dateInput').value = getTodayString();
+                        updateLiveValidationHint();
                     }
                 }
             } finally {
@@ -1250,10 +1831,17 @@
             }
         }
 
-        // استيراد آمن لملف الإكسل في الإعدادات مع تحويل تواريخ إكسل الرقمية ومنع التكرار
+        // استيراد آمن لملف الإكسل يدعم الأرقام المنسّقة والنصوص وتواريخ Excel
         async function importExcelFile(event) {
             const file = event.target.files[0];
             if (!file) return;
+
+            try {
+                await ensureExcelLib();
+            } catch (err) {
+                event.target.value = '';
+                return alert('تعذر تحميل مكتبة Excel. تحقق من الاتصال بالإنترنت.');
+            }
 
             const reader = new FileReader();
             reader.onload = async function(e) {
@@ -1268,30 +1856,42 @@
                     const workbook = XLSX.read(data, { type: 'array' });
                     const firstSheetName = workbook.SheetNames[0];
                     const worksheet = workbook.Sheets[firstSheetName];
-                    const jsonRows = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+                    const rawRows = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+                    const fmtRows = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: false });
 
                     let existingData = JSON.parse(localStorage.getItem('fuelData')) || [];
                     let addedCount = 0;
 
-                    for (let i = 0; i < jsonRows.length; i++) {
-                        let row = jsonRows[i];
+                    for (let i = 0; i < rawRows.length; i++) {
+                        let row = rawRows[i];
+                        let fRow = fmtRows[i] || row;
                         if (!row || row.length < 6) continue;
 
                         let serial = row[0];
                         let date = normalizeExcelDate(row[1]);
                         let beneficiary = String(row[2] || '').trim();
                         let type = String(row[3] || '').trim();
-                        let trucksStr = row[4];
-                        let qtyStr = row[5];
+                        let trucksRaw = row[4];
+                        let qtyRaw = row[5];
+                        let qtyFmt = String(fRow[5] ?? qtyRaw ?? '');
+                        let notesVal = row.length >= 7 ? String(row[6] || '').trim() : '';
 
                         if (!date || !type || !beneficiary || isNaN(Number(serial))) continue;
 
-                        let trucks = parseInt(String(trucksStr).replace(/[^0-9]/g, ''), 10) || 1;
-                        let cleanQty = parseFloat(String(qtyStr).replace(/,/g, '').replace(/[^0-9.]/g, '')) || 0;
-                        let unit = String(qtyStr).includes('طن') || type.includes('غاز') ? 'طن' : 'لتر';
+                        let trucks = (typeof trucksRaw === 'number')
+                            ? Math.max(1, Math.round(trucksRaw))
+                            : (parseInt(String(trucksRaw).replace(/[^0-9]/g, ''), 10) || 1);
+
+                        let cleanQty = (typeof qtyRaw === 'number')
+                            ? qtyRaw
+                            : (parseFloat(String(qtyRaw).replace(/,/g, '').replace(/[^0-9.]/g, '')) || 0);
+
+                        let unit = qtyFmt.includes('طن') ? 'طن'
+                            : (qtyFmt.includes('كوب') ? 'كوب'
+                            : (qtyFmt.includes('لتر') ? 'لتر' : getExpectedUnitForType(type)));
 
                         let isDuplicate = existingData.some(item =>
-                            !item.isDeleted &&
+                            item && !item.isDeleted &&
                             String(item.date).trim() === date &&
                             String(item.beneficiary).trim() === beneficiary &&
                             String(item.type).trim() === type &&
@@ -1299,7 +1899,7 @@
                         );
 
                         if (!isDuplicate && cleanQty > 0) {
-                            const activeTxns = existingData.filter(r => !r.isDeleted);
+                            const activeTxns = existingData.filter(r => r && !r.isDeleted);
                             const maxSerial = activeTxns.reduce((max, r) => Math.max(max, Number(r.serialNo) || 0), 0);
                             const newRecord = {
                                 id: `${Date.now()}_${Math.floor(Math.random() * 100000)}`,
@@ -1314,6 +1914,7 @@
                                 isDeleted: false,
                                 status: 'active'
                             };
+                            if (notesVal) newRecord.notes = notesVal;
                             existingData.push(newRecord);
                             addedCount++;
                         }
@@ -1339,7 +1940,7 @@
 
         function initiateEdit(txnId) {
             let data = JSON.parse(localStorage.getItem('fuelData')) || [];
-            const record = data.find(r => String(r.id) === String(txnId) && !r.isDeleted);
+            const record = data.find(r => r && String(r.id) === String(txnId) && !r.isDeleted);
             if (!record) return;
 
             document.getElementById('editingTxnId').value = record.id;
@@ -1348,7 +1949,8 @@
             document.getElementById('typeInput').value = record.type;
             document.getElementById('trucksInput').value = record.trucks || 1;
             document.getElementById('quantityInput').value = record.quantity;
-            document.getElementById('unitInput').value = record.unit;
+            document.getElementById('unitInput').value = record.unit || getExpectedUnitForType(record.type);
+            document.getElementById('notesInput').value = record.notes || '';
 
             document.getElementById('formTitle').innerText = "تعديل المعاملة رقم: " + (record.serialNo || '-');
             document.getElementById('formTitle').classList.replace('text-slate-800', 'text-red-600');
@@ -1358,6 +1960,7 @@
             document.getElementById('cancelEditBtn').classList.remove('hidden');
             document.getElementById('cancelEditBtn').style.display = 'block';
 
+            updateLiveValidationHint();
             switchTab('input-tab');
         }
 
@@ -1366,6 +1969,7 @@
             document.getElementById('fuelForm').reset();
             document.getElementById('dateInput').value = getTodayString();
             document.getElementById('trucksInput').value = "1";
+            document.getElementById('notesInput').value = "";
 
             document.getElementById('formTitle').innerText = "تسجيل بيانات جديدة";
             document.getElementById('formTitle').classList.replace('text-red-600', 'text-slate-800');
@@ -1374,6 +1978,7 @@
 
             document.getElementById('cancelEditBtn').classList.add('hidden');
             document.getElementById('cancelEditBtn').style.display = 'none';
+            updateLiveValidationHint();
         }
 
         async function deleteRecord(txnId) {
@@ -1384,7 +1989,7 @@
             if (!synced) return alert('تعذر الاتصال بالسحابة، لا يمكن الحذف حالياً.');
 
             let data = JSON.parse(localStorage.getItem('fuelData')) || [];
-            const index = data.findIndex(r => String(r.id) === String(txnId) && !r.isDeleted);
+            const index = data.findIndex(r => r && String(r.id) === String(txnId) && !r.isDeleted);
             if (index > -1) {
                 data[index].isDeleted = true;
                 data[index].status = 'deleted';
@@ -1402,6 +2007,7 @@
         function getFilteredReportData() {
             const startDate = document.getElementById('startDate').value;
             const endDate = document.getElementById('endDate').value;
+            const searchQuery = (document.getElementById('reportSearchInput')?.value || '').trim().toLowerCase();
             const selectedTypes = getSelectedFuelTypes();
             const selectedBenfs = getSelectedBeneficiaries();
             let data = JSON.parse(localStorage.getItem('fuelData')) || [];
@@ -1409,12 +2015,16 @@
             const activeData = data.filter(item => item && !item.isDeleted);
 
             const filtered = activeData.filter(item => {
-                let passDate = true, passType = true, passBenf = true;
+                let passDate = true, passType = true, passBenf = true, passSearch = true;
                 if (startDate) passDate = passDate && (item.date >= startDate);
                 if (endDate) passDate = passDate && (item.date <= endDate);
                 if (selectedTypes !== null) passType = selectedTypes.includes(item.type);
                 if (selectedBenfs !== null) passBenf = selectedBenfs.includes(item.beneficiary);
-                return passDate && passType && passBenf;
+                if (searchQuery) {
+                    const haystack = `${item.serialNo || ''} ${item.date || ''} ${item.beneficiary || ''} ${item.type || ''} ${item.quantity || ''} ${item.notes || ''} ${item.addedBy || ''}`.toLowerCase();
+                    passSearch = haystack.includes(searchQuery);
+                }
+                return passDate && passType && passBenf && passSearch;
             });
 
             return filtered.sort((a, b) => {
@@ -1425,22 +2035,41 @@
             });
         }
 
+        function computeBeneficiarySummaries(filteredData) {
+            const map = {};
+            filteredData.forEach(item => {
+                const benf = item.beneficiary || 'غير محدد';
+                const type = item.type || 'غير محدد';
+                const key = `${benf}|||${type}`;
+                if (!map[key]) {
+                    map[key] = { beneficiary: benf, type: type, count: 0, trucks: 0, qty: 0 };
+                }
+                map[key].count += 1;
+                map[key].trucks += (parseInt(item.trucks, 10) || 1);
+                map[key].qty += Number(item.quantity) || 0;
+            });
+            return Object.values(map).sort((a, b) => {
+                const cmp = a.beneficiary.localeCompare(b.beneficiary, 'ar');
+                return cmp !== 0 ? cmp : a.type.localeCompare(b.type, 'ar');
+            });
+        }
+
         function buildFilterSummaryText() {
             const selectedTypes = getSelectedFuelTypes();
             const selectedBenfs = getSelectedBeneficiaries();
+            const searchQuery = (document.getElementById('reportSearchInput')?.value || '').trim();
             const parts = [];
             if (selectedBenfs !== null) parts.push(`الجهات:\u200F ${selectedBenfs.join(' ، ')}`);
             if (selectedTypes !== null) parts.push(`الأصناف:\u200F ${selectedTypes.join(' ، ')}`);
+            if (searchQuery) parts.push(`بحث:\u200F "${searchQuery}"`);
             return parts.join('  |  ');
         }
 
-        async function generateReport(skipReload = false) {
-            if (!skipReload) {
-                await loadCloudToLocal(true);
-                updateSelectOptions(true);
-            }
+        function renderCurrentReportView() {
             const startDate = document.getElementById('startDate').value;
             const endDate = document.getElementById('endDate').value;
+            const showBenfSummary = document.getElementById('optShowBenfSummary')?.checked || false;
+            const showNotesCol = document.getElementById('optShowNotesCol')?.checked || false;
 
             let periodText = "الفترة:\u200F جميع السجلات";
             if (startDate && endDate) {
@@ -1462,16 +2091,46 @@
                 filterSummaryEl.classList.add('hidden');
             }
 
+            const thNotes = document.getElementById('thNotesCol');
+            if (thNotes) thNotes.classList.toggle('hidden', !showNotesCol);
+
             const filteredData = getFilteredReportData();
+            updateDashboardKPIs(filteredData);
+
             const countBadge = document.getElementById('recordsCountBadge');
             if (countBadge) countBadge.innerText = `${formatNumber(filteredData.length)} حركة`;
 
-            const isAdmin = currentUser && currentUser.role === 'admin';
-            const reportRows = [];
-            const totals = {};
+            // ترقيم الصفحات على الشاشة فقط
+            const totalRows = filteredData.length;
+            let pageRows = filteredData;
+            const pagControls = document.getElementById('paginationControls');
+            const pagInfo = document.getElementById('paginationInfo');
 
-            for (let i = 0; i < filteredData.length; i++) {
-                const item = filteredData[i];
+            if (reportPageSize > 0 && totalRows > reportPageSize) {
+                const totalPages = Math.ceil(totalRows / reportPageSize);
+                if (currentReportPage > totalPages) currentReportPage = totalPages;
+                if (currentReportPage < 1) currentReportPage = 1;
+                const startIdx = (currentReportPage - 1) * reportPageSize;
+                const endIdx = Math.min(startIdx + reportPageSize, totalRows);
+                pageRows = filteredData.slice(startIdx, endIdx);
+
+                if (pagInfo) pagInfo.textContent = `عرض ${startIdx + 1} - ${endIdx} من ${totalRows}`;
+                if (pagControls) {
+                    pagControls.classList.remove('hidden');
+                    document.getElementById('pageNumberBadge').textContent = `صفحة ${currentReportPage} من ${totalPages}`;
+                    document.getElementById('btnPrevPage').disabled = currentReportPage <= 1;
+                    document.getElementById('btnNextPage').disabled = currentReportPage >= totalPages;
+                }
+            } else {
+                if (pagInfo) pagInfo.textContent = totalRows > 0 ? `عرض الكل (${totalRows})` : '';
+                if (pagControls) pagControls.classList.add('hidden');
+            }
+
+            const isAdmin = currentUser && currentUser.role === 'admin';
+            const reportRowsHtml = [];
+
+            for (let i = 0; i < pageRows.length; i++) {
+                const item = pageRows[i];
                 let actionButtons = '';
                 if (isAdmin) {
                     actionButtons = `
@@ -1481,8 +2140,11 @@
                         </td>
                     `;
                 }
+                const notesTd = showNotesCol
+                    ? `<td class="border border-gray-300 p-2 text-slate-600 max-w-[160px] break-words">${escapeHtml(item.notes || '-')}</td>`
+                    : '';
 
-                reportRows.push(`
+                reportRowsHtml.push(`
                     <tr class="hover:bg-slate-50">
                         <td class="border border-gray-300 p-2 font-bold text-blue-800">${escapeHtml(item.serialNo || '-')}</td>
                         <td class="border border-gray-300 p-2 whitespace-nowrap"><bdi dir="ltr">${escapeHtml(item.date)}</bdi></td>
@@ -1490,27 +2152,31 @@
                         <td class="border border-gray-300 p-2">${escapeHtml(item.type)}</td>
                         <td class="border border-gray-300 p-2 font-semibold whitespace-nowrap">${formatNumber(item.trucks || 1)}&nbsp;شاحنة</td>
                         <td class="border border-gray-300 p-2 whitespace-nowrap"><span class="font-bold">${formatNumber(item.quantity)}</span>&nbsp;<span class="text-xs text-gray-500">${escapeHtml(item.unit || '')}</span></td>
+                        ${notesTd}
                         ${actionButtons}
                     </tr>
                 `);
+            }
 
+            const colSpan = 6 + (showNotesCol ? 1 : 0) + (isAdmin ? 1 : 0);
+            const reportBody = document.getElementById('reportTableBody');
+            reportBody.innerHTML = reportRowsHtml.length > 0
+                ? reportRowsHtml.join('')
+                : `<tr><td colspan="${colSpan}" class="border border-gray-300 p-4 text-gray-500">لا توجد حركات مسجلة تطابق الفلتر المحدد</td></tr>`;
+
+            // الإجماليات تُحسب دائماً على كامل السجلات المفلترة (وليس الصفحة الحالية فقط)
+            const totals = {};
+            filteredData.forEach(item => {
                 if (totals[item.type] === undefined) {
                     totals[item.type] = { qty: 0, trucks: 0 };
                 }
                 totals[item.type].qty += Number(item.quantity) || 0;
                 totals[item.type].trucks += (parseInt(item.trucks, 10) || 1);
-            }
-
-            const reportBody = document.getElementById('reportTableBody');
-            if (reportRows.length === 0) {
-                reportBody.innerHTML = `<tr><td colspan="${isAdmin ? 7 : 6}" class="border border-gray-300 p-4 text-gray-500">لا توجد حركات مسجلة تطابق الفلتر المحدد</td></tr>`;
-            } else {
-                reportBody.innerHTML = reportRows.join('');
-            }
+            });
 
             const summaryRows = [];
             for (const [type, dataObj] of Object.entries(totals)) {
-                let displayUnit = (type.includes("غاز") || type.includes("الغاز")) ? "طن" : "لتر";
+                let displayUnit = getExpectedUnitForType(type);
                 summaryRows.push(`
                     <tr>
                         <td class="border border-gray-300 p-2 font-bold">${escapeHtml(type)}</td>
@@ -1525,7 +2191,40 @@
                 ? summaryRows.join('')
                 : `<tr><td colspan="3" class="border border-gray-300 p-2 text-gray-500">لا توجد حركات مسجلة لهذه الفترة</td></tr>`;
 
+            // ملخص الجهات المستفيدة الاختياري
+            const benfSection = document.getElementById('benfSummarySection');
+            const benfBody = document.getElementById('benfSummaryTableBody');
+            if (showBenfSummary) {
+                const benfRows = computeBeneficiarySummaries(filteredData);
+                benfBody.innerHTML = benfRows.length > 0
+                    ? benfRows.map(r => {
+                        const unit = getExpectedUnitForType(r.type);
+                        return `
+                            <tr>
+                                <td class="border border-gray-300 p-2 font-bold">${escapeHtml(r.beneficiary)}</td>
+                                <td class="border border-gray-300 p-2">${escapeHtml(r.type)}</td>
+                                <td class="border border-gray-300 p-2">${formatNumber(r.count)}</td>
+                                <td class="border border-gray-300 p-2 font-semibold">${formatNumber(r.trucks)}&nbsp;شاحنة</td>
+                                <td class="border border-gray-300 p-2 font-bold text-emerald-700">${formatNumber(r.qty)}&nbsp;<span class="text-gray-500 text-xs">${unit}</span></td>
+                            </tr>
+                        `;
+                    }).join('')
+                    : `<tr><td colspan="5" class="border border-gray-300 p-2 text-gray-500">لا توجد بيانات</td></tr>`;
+                benfSection.classList.remove('hidden');
+            } else {
+                benfSection.classList.add('hidden');
+            }
+
             updateExportFooter();
+        }
+
+        async function generateReport(skipReload = false) {
+            if (!skipReload) {
+                await loadCloudToLocal(true);
+                updateSelectOptions(true);
+            }
+            currentReportPage = 1;
+            renderCurrentReportView();
         }
 
         async function generateAuditReport(skipReload = false) {
@@ -1597,7 +2296,7 @@
             return "تقرير_كميات_" + periodStr;
         }
 
-        // بناء ملف Excel مسطر بالكامل ومطابق لشكل الـ PDF مع اتجاه RTL مضمون وتوسيع تلقائي للأعمدة
+        // --- بناء ملف Excel بأرقام حقيقية قابلة للجمع (SUM) وتنسيق عربي كامل ---
         function buildStyledExcelWorkbook() {
             updateExportFooter();
             const periodText = document.getElementById('reportPeriodDisplay').innerText;
@@ -1605,6 +2304,9 @@
             const userName = currentUser ? currentUser.name : 'غير معروف';
             const nowTime = new Date().toLocaleString('ar-EG');
             const activeData = getFilteredReportData();
+            const showBenfSummary = document.getElementById('optShowBenfSummary')?.checked || false;
+            const showNotesCol = document.getElementById('optShowNotesCol')?.checked || false;
+            const lastColIdx = showNotesCol ? 6 : 5;
 
             const borderStyle = {
                 top: { style: "thin", color: { rgb: "94A3B8" } },
@@ -1642,6 +2344,13 @@
                 alignment: { horizontal: "center", vertical: "center" }
             };
 
+            const benfHeaderStyle = {
+                font: { name: "Arial", sz: 11, bold: true, color: { rgb: "065F46" } },
+                fill: { fgColor: { rgb: "ECFDF5" } },
+                border: borderStyle,
+                alignment: { horizontal: "center", vertical: "center" }
+            };
+
             const cellStyle = {
                 font: { name: "Arial", sz: 10 },
                 border: borderStyle,
@@ -1654,30 +2363,52 @@
                 alignment: { horizontal: "center", vertical: "center" }
             };
 
+            function padRow(arr) {
+                const copy = arr.slice();
+                while (copy.length <= lastColIdx) copy.push("");
+                return copy;
+            }
+
+            const headerCols = ["رقم المعاملة", "التاريخ", "الجهة المستفيدة", "الصنف", "عدد الشاحنات", "الكمية"];
+            if (showNotesCol) headerCols.push("ملاحظات");
+
             let wsData = [
-                ["تقرير كمية المحروقات", "", "", "", "", ""],
-                [filterSummary ? `${periodText}  |  ${filterSummary}` : periodText, "", "", "", "", ""],
-                ["", "", "", "", "", ""],
-                ["تفاصيل الحركات", "", "", "", "", ""],
-                ["رقم المعاملة", "التاريخ", "الجهة المستفيدة", "الصنف", "عدد الشاحنات", "الكمية"]
+                padRow(["تقرير كمية المحروقات"]),
+                padRow([filterSummary ? `${periodText}  |  ${filterSummary}` : periodText]),
+                padRow([]),
+                padRow(["تفاصيل الحركات"]),
+                headerCols
             ];
 
+            const qtyUnitByRow = {};
+            const trucksRows = new Set();
+
             activeData.forEach(item => {
-                wsData.push([
-                    item.serialNo || '-',
+                const rIdx = wsData.length;
+                const serialNum = Number(item.serialNo);
+                const trucksNum = parseInt(item.trucks, 10) || 1;
+                const qtyNum = Number(item.quantity) || 0;
+                const unit = item.unit || getExpectedUnitForType(item.type);
+
+                const row = [
+                    isNaN(serialNum) ? (item.serialNo || '-') : serialNum,
                     item.date,
                     item.beneficiary,
                     item.type,
-                    `${formatNumber(item.trucks || 1)} شاحنة`,
-                    `${formatNumber(item.quantity)} ${item.unit || ''}`
-                ]);
+                    trucksNum,
+                    qtyNum
+                ];
+                if (showNotesCol) row.push(item.notes || '');
+                wsData.push(row);
+                trucksRows.add(`${rIdx}:4`);
+                qtyUnitByRow[`${rIdx}:5`] = unit;
             });
 
-            wsData.push(["", "", "", "", "", ""]);
+            wsData.push(padRow([]));
             const summaryTitleRowIndex = wsData.length;
-            wsData.push(["إجمالي الكمية وعدد الشاحنات حسب الصنف", "", "", "", "", ""]);
+            wsData.push(padRow(["إجمالي الكمية وعدد الشاحنات حسب الصنف"]));
             const summaryHeaderRowIndex = wsData.length;
-            wsData.push(["الصنف", "إجمالي الشاحنات", "إجمالي الكمية", "", "", ""]);
+            wsData.push(padRow(["الصنف", "إجمالي الشاحنات", "إجمالي الكمية"]));
 
             const totals = {};
             activeData.forEach(item => {
@@ -1688,19 +2419,37 @@
 
             const summaryStartRow = wsData.length;
             for (const [type, dataObj] of Object.entries(totals)) {
-                let displayUnit = (type.includes("غاز") || type.includes("الغاز")) ? "طن" : "لتر";
-                wsData.push([
-                    type,
-                    `${formatNumber(dataObj.trucks)} شاحنة`,
-                    `${formatNumber(dataObj.qty)} ${displayUnit}`,
-                    "", "", ""
-                ]);
+                const rIdx = wsData.length;
+                const displayUnit = getExpectedUnitForType(type);
+                wsData.push(padRow([type, dataObj.trucks, dataObj.qty]));
+                trucksRows.add(`${rIdx}:1`);
+                qtyUnitByRow[`${rIdx}:2`] = displayUnit;
             }
             const summaryEndRow = wsData.length - 1;
 
-            wsData.push(["", "", "", "", "", ""]);
+            let benfTitleRowIndex = -1, benfHeaderRowIndex = -1, benfStartRow = -1, benfEndRow = -1;
+            if (showBenfSummary) {
+                wsData.push(padRow([]));
+                benfTitleRowIndex = wsData.length;
+                wsData.push(padRow(["إجمالي الكمية وعدد الشاحنات حسب الجهة المستفيدة والصنف"]));
+                benfHeaderRowIndex = wsData.length;
+                wsData.push(padRow(["الجهة المستفيدة", "الصنف", "عدد الحركات", "إجمالي الشاحنات", "إجمالي الكمية"]));
+
+                const benfSummaries = computeBeneficiarySummaries(activeData);
+                benfStartRow = wsData.length;
+                benfSummaries.forEach(bs => {
+                    const rIdx = wsData.length;
+                    const unit = getExpectedUnitForType(bs.type);
+                    wsData.push(padRow([bs.beneficiary, bs.type, bs.count, bs.trucks, bs.qty]));
+                    trucksRows.add(`${rIdx}:3`);
+                    qtyUnitByRow[`${rIdx}:4`] = unit;
+                });
+                benfEndRow = wsData.length - 1;
+            }
+
+            wsData.push(padRow([]));
             const footerRowIndex = wsData.length;
-            wsData.push([`طُبع بواسطة: ${userName}`, "", "", `تاريخ ووقت الاستخراج: ${nowTime}`, "", ""]);
+            wsData.push(padRow([`طُبع بواسطة: ${userName}`, "", "", `تاريخ ووقت الاستخراج: ${nowTime}`]));
 
             const wb = XLSX.utils.book_new();
             const ws = XLSX.utils.aoa_to_sheet(wsData);
@@ -1708,14 +2457,18 @@
             wb.Workbook = { Views: [{ RTL: true }] };
             ws['!views'] = [{ rightToLeft: true }];
 
-            ws['!merges'] = [
-                { s: { r: 0, c: 0 }, e: { r: 0, c: 5 } },
-                { s: { r: 1, c: 0 }, e: { r: 1, c: 5 } },
-                { s: { r: 3, c: 0 }, e: { r: 3, c: 5 } },
+            const merges = [
+                { s: { r: 0, c: 0 }, e: { r: 0, c: lastColIdx } },
+                { s: { r: 1, c: 0 }, e: { r: 1, c: lastColIdx } },
+                { s: { r: 3, c: 0 }, e: { r: 3, c: lastColIdx } },
                 { s: { r: summaryTitleRowIndex, c: 0 }, e: { r: summaryTitleRowIndex, c: 2 } },
                 { s: { r: footerRowIndex, c: 0 }, e: { r: footerRowIndex, c: 2 } },
-                { s: { r: footerRowIndex, c: 3 }, e: { r: footerRowIndex, c: 5 } }
+                { s: { r: footerRowIndex, c: 3 }, e: { r: footerRowIndex, c: lastColIdx } }
             ];
+            if (showBenfSummary && benfTitleRowIndex > -1) {
+                merges.push({ s: { r: benfTitleRowIndex, c: 0 }, e: { r: benfTitleRowIndex, c: 4 } });
+            }
+            ws['!merges'] = merges;
 
             const range = XLSX.utils.decode_range(ws['!ref']);
             for (let R = range.s.r; R <= range.e.r; ++R) {
@@ -1723,28 +2476,46 @@
                     const cellRef = XLSX.utils.encode_cell({ r: R, c: C });
                     if (!ws[cellRef]) continue;
 
-                    if (R === 0) ws[cellRef].s = titleStyle;
-                    else if (R === 1) ws[cellRef].s = subTitleStyle;
-                    else if (R === 3 || R === summaryTitleRowIndex) ws[cellRef].s = sectionHeaderStyle;
-                    else if (R === 4) ws[cellRef].s = tableHeaderStyle;
-                    else if (R > 4 && R < 4 + activeData.length + 1) {
-                        ws[cellRef].s = (C === 0 || C === 5) ? boldCellStyle : cellStyle;
+                    let baseStyle = null;
+                    if (R === 0) baseStyle = titleStyle;
+                    else if (R === 1) baseStyle = subTitleStyle;
+                    else if (R === 3 || R === summaryTitleRowIndex || R === benfTitleRowIndex) baseStyle = sectionHeaderStyle;
+                    else if (R === 4) baseStyle = tableHeaderStyle;
+                    else if (R > 4 && R < 5 + activeData.length) {
+                        baseStyle = (C === 0 || C === 5) ? boldCellStyle : cellStyle;
                     } else if (R === summaryHeaderRowIndex && C <= 2) {
-                        ws[cellRef].s = summaryHeaderStyle;
+                        baseStyle = summaryHeaderStyle;
                     } else if (R >= summaryStartRow && R <= summaryEndRow && C <= 2) {
-                        ws[cellRef].s = (C === 0 || C === 2) ? boldCellStyle : cellStyle;
+                        baseStyle = (C === 0 || C === 2) ? boldCellStyle : cellStyle;
+                    } else if (showBenfSummary && R === benfHeaderRowIndex && C <= 4) {
+                        baseStyle = benfHeaderStyle;
+                    } else if (showBenfSummary && R >= benfStartRow && R <= benfEndRow && C <= 4) {
+                        baseStyle = (C === 0 || C === 4) ? boldCellStyle : cellStyle;
                     } else if (R === footerRowIndex) {
-                        ws[cellRef].s = { font: { name: "Arial", sz: 9, bold: true, color: { rgb: "4B5563" } }, alignment: { horizontal: "right", vertical: "center" } };
+                        baseStyle = { font: { name: "Arial", sz: 9, bold: true, color: { rgb: "4B5563" } }, alignment: { horizontal: "right", vertical: "center" } };
+                    }
+
+                    if (baseStyle) {
+                        const key = `${R}:${C}`;
+                        if (trucksRows.has(key)) {
+                            ws[cellRef].s = { ...baseStyle, numFmt: '#,##0" شاحنة"' };
+                        } else if (qtyUnitByRow[key]) {
+                            const u = qtyUnitByRow[key];
+                            ws[cellRef].s = { ...baseStyle, numFmt: `#,##0.##" ${u}"` };
+                        } else {
+                            ws[cellRef].s = baseStyle;
+                        }
                     }
                 }
             }
 
-            const colWidths = [16, 16, 26, 20, 18, 22];
+            const colWidths = showNotesCol ? [16, 16, 26, 20, 18, 22, 26] : [16, 16, 26, 20, 18, 22];
             wsData.forEach((row, rIdx) => {
-                if (rIdx <= 3 || rIdx === summaryTitleRowIndex || rIdx === footerRowIndex) return;
+                if (rIdx <= 3 || rIdx === summaryTitleRowIndex || rIdx === benfTitleRowIndex || rIdx === footerRowIndex) return;
                 row.forEach((val, cIdx) => {
+                    if (cIdx > lastColIdx) return;
                     const strLen = String(val || '').length;
-                    const calcWidth = Math.ceil(strLen * 1.25) + 5;
+                    const calcWidth = Math.ceil(strLen * 1.25) + 7;
                     if (calcWidth > colWidths[cIdx]) {
                         colWidths[cIdx] = calcWidth;
                     }
@@ -1754,7 +2525,7 @@
 
             ws['!rows'] = wsData.map((_, idx) => {
                 if (idx === 0) return { hpt: 28 };
-                if (idx === 4 || idx === summaryHeaderRowIndex) return { hpt: 24 };
+                if (idx === 4 || idx === summaryHeaderRowIndex || idx === benfHeaderRowIndex) return { hpt: 24 };
                 return { hpt: 20 };
             });
 
@@ -1762,32 +2533,44 @@
             return wb;
         }
 
-        function exportExcel() {
-            const wb = buildStyledExcelWorkbook();
-            const fileName = getReportFileName();
-            XLSX.writeFile(wb, fileName + ".xlsx");
-            showToast('تم تنزيل ملف Excel بنجاح');
-        }
-
-        async function shareExcel() {
-            const wb = buildStyledExcelWorkbook();
-            const fileName = getReportFileName();
-            let wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-            let blob = new Blob([wbout], { type: "application/octet-stream" });
-            let file = new File([blob], fileName + ".xlsx", { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-
-            if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                try {
-                    await navigator.share({ files: [file], title: 'تقرير المحروقات', text: 'مرفق التقرير بصيغة Excel' });
-                } catch (e) {
-                    console.error(e);
-                }
-            } else {
+        async function exportExcel() {
+            try {
+                await ensureExcelLib();
+                const wb = buildStyledExcelWorkbook();
+                const fileName = getReportFileName();
                 XLSX.writeFile(wb, fileName + ".xlsx");
+                showToast('تم تنزيل ملف Excel بنجاح (أرقام قابلة للجمع)');
+            } catch (e) {
+                console.error(e);
+                alert("حدث خطأ أثناء إنشاء ملف Excel.");
             }
         }
 
-        // --- محرك PDF احترافي يلتقط كل صفحة بشكل مستقل بعرض ثابت 720px بدون أي إزاحة أو قص RTL ---
+        async function shareExcel() {
+            try {
+                await ensureExcelLib();
+                const wb = buildStyledExcelWorkbook();
+                const fileName = getReportFileName();
+                let wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+                let blob = new Blob([wbout], { type: "application/octet-stream" });
+                let file = new File([blob], fileName + ".xlsx", { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    try {
+                        await navigator.share({ files: [file], title: 'تقرير المحروقات', text: 'مرفق التقرير بصيغة Excel' });
+                    } catch (e) {
+                        console.error(e);
+                    }
+                } else {
+                    XLSX.writeFile(wb, fileName + ".xlsx");
+                }
+            } catch (e) {
+                console.error(e);
+                alert("حدث خطأ أثناء مشاركة ملف Excel.");
+            }
+        }
+
+        // --- محرك PDF احترافي يلتقط كل صفحة مستقلة بدون إزاحة أو قص ---
         function buildPdfPagesList() {
             updateExportFooter();
             const filteredData = getFilteredReportData();
@@ -1795,6 +2578,8 @@
             const filterSummaryText = buildFilterSummaryText();
             const footerUserText = document.getElementById('footerUser').innerText;
             const footerTimeText = document.getElementById('footerTime').innerText;
+            const showBenfSummary = document.getElementById('optShowBenfSummary')?.checked || false;
+            const showNotesCol = document.getElementById('optShowNotesCol')?.checked || false;
 
             const totals = {};
             filteredData.forEach(item => {
@@ -1814,7 +2599,19 @@
                 <h3 style="font-weight:700; font-size:13px; color:#374151; margin:0 0 8px 0; text-align:right;">تفاصيل الحركات</h3>
             `;
 
-            const theadHtml = `
+            const theadHtml = showNotesCol ? `
+                <thead>
+                    <tr style="background-color:#eff6ff; color:#1e3a8a; font-weight:700;">
+                        <th style="border:1px solid #cbd5e1; padding:6px 5px; width:9%; text-align:center;">الرقم</th>
+                        <th style="border:1px solid #cbd5e1; padding:6px 5px; width:13%; text-align:center;">التاريخ</th>
+                        <th style="border:1px solid #cbd5e1; padding:6px 5px; width:20%; text-align:center;">الجهة المستفيدة</th>
+                        <th style="border:1px solid #cbd5e1; padding:6px 5px; width:15%; text-align:center;">الصنف</th>
+                        <th style="border:1px solid #cbd5e1; padding:6px 5px; width:12%; text-align:center;">الشاحنات</th>
+                        <th style="border:1px solid #cbd5e1; padding:6px 5px; width:16%; text-align:center;">الكمية</th>
+                        <th style="border:1px solid #cbd5e1; padding:6px 5px; width:15%; text-align:center;">ملاحظات</th>
+                    </tr>
+                </thead>
+            ` : `
                 <thead>
                     <tr style="background-color:#eff6ff; color:#1e3a8a; font-weight:700;">
                         <th style="border:1px solid #cbd5e1; padding:7px 6px; width:11%; text-align:center;">رقم المعاملة</th>
@@ -1829,12 +2626,13 @@
 
             const rowHtmlList = filteredData.map((item, idx) => `
                 <tr style="background-color:${idx % 2 === 1 ? '#f8fafc' : '#ffffff'};">
-                    <td style="border:1px solid #cbd5e1; padding:6px; font-weight:700; color:#1e40af; text-align:center;">${escapeHtml(item.serialNo || '-')}</td>
-                    <td style="border:1px solid #cbd5e1; padding:6px; text-align:center; white-space:nowrap;"><bdi dir="ltr">${escapeHtml(item.date)}</bdi></td>
-                    <td style="border:1px solid #cbd5e1; padding:6px; text-align:center;">${escapeHtml(item.beneficiary)}</td>
-                    <td style="border:1px solid #cbd5e1; padding:6px; text-align:center;">${escapeHtml(item.type)}</td>
-                    <td style="border:1px solid #cbd5e1; padding:6px; font-weight:600; text-align:center; white-space:nowrap;">${formatNumber(item.trucks || 1)}&nbsp;شاحنة</td>
-                    <td style="border:1px solid #cbd5e1; padding:6px; text-align:center; white-space:nowrap;"><span style="font-weight:700;">${formatNumber(item.quantity)}</span>&nbsp;<span style="color:#64748b; font-size:11px;">${escapeHtml(item.unit || '')}</span></td>
+                    <td style="border:1px solid #cbd5e1; padding:6px 5px; font-weight:700; color:#1e40af; text-align:center;">${escapeHtml(item.serialNo || '-')}</td>
+                    <td style="border:1px solid #cbd5e1; padding:6px 5px; text-align:center; white-space:nowrap;"><bdi dir="ltr">${escapeHtml(item.date)}</bdi></td>
+                    <td style="border:1px solid #cbd5e1; padding:6px 5px; text-align:center;">${escapeHtml(item.beneficiary)}</td>
+                    <td style="border:1px solid #cbd5e1; padding:6px 5px; text-align:center;">${escapeHtml(item.type)}</td>
+                    <td style="border:1px solid #cbd5e1; padding:6px 5px; font-weight:600; text-align:center; white-space:nowrap;">${formatNumber(item.trucks || 1)}&nbsp;شاحنة</td>
+                    <td style="border:1px solid #cbd5e1; padding:6px 5px; text-align:center; white-space:nowrap;"><span style="font-weight:700;">${formatNumber(item.quantity)}</span>&nbsp;<span style="color:#64748b; font-size:11px;">${escapeHtml(item.unit || '')}</span></td>
+                    ${showNotesCol ? `<td style="border:1px solid #cbd5e1; padding:6px 5px; text-align:center; color:#475569; font-size:10px;">${escapeHtml(item.notes || '-')}</td>` : ''}
                 </tr>
             `);
 
@@ -1844,7 +2642,7 @@
                 summaryRowsHtml = `<tr><td colspan="3" style="border:1px solid #cbd5e1; padding:8px; color:#64748b; text-align:center;">لا توجد حركات مسجلة لهذه الفترة</td></tr>`;
             } else {
                 summaryRowsHtml = totalEntries.map(([type, dataObj]) => {
-                    let displayUnit = (type.includes("غاز") || type.includes("الغاز")) ? "طن" : "لتر";
+                    let displayUnit = getExpectedUnitForType(type);
                     return `
                         <tr>
                             <td style="border:1px solid #cbd5e1; padding:7px 8px; font-weight:700; text-align:center;">${escapeHtml(type)}</td>
@@ -1853,6 +2651,41 @@
                         </tr>
                     `;
                 }).join('');
+            }
+
+            let benfSummaryHtml = '';
+            if (showBenfSummary) {
+                const benfSummaries = computeBeneficiarySummaries(filteredData);
+                const benfRowsHtml = benfSummaries.length > 0 ? benfSummaries.map(r => {
+                    const unit = getExpectedUnitForType(r.type);
+                    return `
+                        <tr>
+                            <td style="border:1px solid #cbd5e1; padding:6px 8px; font-weight:700; text-align:center;">${escapeHtml(r.beneficiary)}</td>
+                            <td style="border:1px solid #cbd5e1; padding:6px 8px; text-align:center;">${escapeHtml(r.type)}</td>
+                            <td style="border:1px solid #cbd5e1; padding:6px 8px; text-align:center;">${formatNumber(r.count)}</td>
+                            <td style="border:1px solid #cbd5e1; padding:6px 8px; font-weight:600; text-align:center;">${formatNumber(r.trucks)}&nbsp;شاحنة</td>
+                            <td style="border:1px solid #cbd5e1; padding:6px 8px; font-weight:700; color:#047857; text-align:center;">${formatNumber(r.qty)}&nbsp;<span style="color:#64748b; font-size:11px;">${unit}</span></td>
+                        </tr>
+                    `;
+                }).join('') : `<tr><td colspan="5" style="border:1px solid #cbd5e1; padding:8px; color:#64748b; text-align:center;">لا توجد بيانات</td></tr>`;
+
+                benfSummaryHtml = `
+                    <div style="margin-top:16px; direction:rtl;">
+                        <h3 style="font-weight:700; font-size:13px; color:#065f46; margin:0 0 8px 0; text-align:right;">إجمالي الكمية وعدد الشاحنات حسب الجهة المستفيدة والصنف</h3>
+                        <table style="width:100%; font-size:11px; text-align:center; border-collapse:collapse; border:1px solid #cbd5e1; direction:rtl;">
+                            <thead>
+                                <tr style="background-color:#ecfdf5; color:#065f46; font-weight:700;">
+                                    <th style="border:1px solid #cbd5e1; padding:6px 8px; text-align:center;">الجهة المستفيدة</th>
+                                    <th style="border:1px solid #cbd5e1; padding:6px 8px; text-align:center;">الصنف</th>
+                                    <th style="border:1px solid #cbd5e1; padding:6px 8px; text-align:center;">الحركات</th>
+                                    <th style="border:1px solid #cbd5e1; padding:6px 8px; text-align:center;">الشاحنات</th>
+                                    <th style="border:1px solid #cbd5e1; padding:6px 8px; text-align:center;">إجمالي الكمية</th>
+                                </tr>
+                            </thead>
+                            <tbody>${benfRowsHtml}</tbody>
+                        </table>
+                    </div>
+                `;
             }
 
             const summaryAndFooterHtml = `
@@ -1869,6 +2702,7 @@
                         <tbody>${summaryRowsHtml}</tbody>
                     </table>
                 </div>
+                ${benfSummaryHtml}
                 <div style="margin-top:16px; border-top:1px solid #cbd5e1; padding-top:10px; font-size:11px; color:#475569; display:flex; justify-content:space-between; align-items:center; direction:rtl;">
                     <span style="font-weight:700;">${escapeHtml(footerUserText)}</span>
                     <span style="font-weight:700;">${escapeHtml(footerTimeText)}</span>
@@ -1955,84 +2789,91 @@
 
         async function generatePdfBlob() {
             const overlay = document.getElementById('pdfLoadingOverlay');
+            const titleEl = document.getElementById('pdfOverlayTitle');
             const progressText = document.getElementById('pdfProgressText');
             overlay.classList.remove('hidden');
 
-            if (document.fonts && document.fonts.ready) {
-                try { await document.fonts.ready; } catch (_) {}
-            }
-
-            const pageHtmlList = buildPdfPagesList();
-            const { jsPDF } = window.jspdf;
-            const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
-
-            const host = document.createElement('div');
-            host.id = 'pdfCaptureHost';
-            host.style.cssText = 'position:fixed; top:0; left:0; right:auto; width:720px; margin:0; padding:0; direction:ltr; z-index:40; background:#ffffff; pointer-events:none; overflow:visible;';
-            document.body.appendChild(host);
-
             try {
-                for (let i = 0; i < pageHtmlList.length; i++) {
-                    if (progressText) {
-                        progressText.textContent = `جاري تجهيز الصفحة ${i + 1} من ${pageHtmlList.length}...`;
-                    }
+                await ensurePdfLibs();
+                if (titleEl) titleEl.textContent = 'جاري تجهيز ملف PDF...';
 
-                    host.innerHTML = pageHtmlList[i];
-                    const pageEl = host.querySelector('#pdfCapturePage');
-                    const captureHeight = Math.max(pageEl.scrollHeight, pageEl.offsetHeight, 1020);
-
-                    const canvas = await window.html2canvas(pageEl, {
-                        scale: 2,
-                        useCORS: true,
-                        backgroundColor: '#ffffff',
-                        logging: false,
-                        scrollX: 0,
-                        scrollY: 0,
-                        x: 0,
-                        y: 0,
-                        width: 720,
-                        height: captureHeight,
-                        windowWidth: 720,
-                        windowHeight: captureHeight + 40,
-                        onclone: function(clonedDoc) {
-                            clonedDoc.documentElement.setAttribute('dir', 'ltr');
-                            clonedDoc.documentElement.style.cssText = 'margin:0 !important; padding:0 !important; width:720px !important; overflow:visible !important; background:#ffffff !important;';
-                            clonedDoc.body.style.cssText = 'margin:0 !important; padding:0 !important; width:720px !important; overflow:visible !important; background:#ffffff !important;';
-
-                            Array.from(clonedDoc.body.children).forEach(child => {
-                                if (child.id !== 'pdfCaptureHost') {
-                                    child.style.display = 'none';
-                                }
-                            });
-
-                            const clonedHost = clonedDoc.getElementById('pdfCaptureHost');
-                            if (clonedHost) {
-                                clonedHost.style.cssText = 'position:absolute !important; top:0 !important; left:0 !important; right:auto !important; width:720px !important; margin:0 !important; padding:0 !important; direction:ltr !important; background:#ffffff !important;';
-                            }
-                        }
-                    });
-
-                    const imgData = canvas.toDataURL('image/jpeg', 0.95);
-                    if (i > 0) pdf.addPage('a4', 'portrait');
-
-                    const marginY = 10;
-                    const maxW = 190;
-                    const maxH = 277;
-
-                    let renderW = maxW;
-                    let renderH = (canvas.height * renderW) / canvas.width;
-                    if (renderH > maxH) {
-                        renderH = maxH;
-                        renderW = (canvas.width * renderH) / canvas.height;
-                    }
-                    const offsetX = (210 - renderW) / 2;
-
-                    pdf.addImage(imgData, 'JPEG', offsetX, marginY, renderW, renderH, undefined, 'FAST');
+                if (document.fonts && document.fonts.ready) {
+                    try { await document.fonts.ready; } catch (_) {}
                 }
 
-                return pdf.output('blob');
+                const pageHtmlList = buildPdfPagesList();
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+
+                const host = document.createElement('div');
+                host.id = 'pdfCaptureHost';
+                host.style.cssText = 'position:fixed; top:0; left:0; right:auto; width:720px; margin:0; padding:0; direction:ltr; z-index:40; background:#ffffff; pointer-events:none; overflow:visible;';
+                document.body.appendChild(host);
+
+                try {
+                    for (let i = 0; i < pageHtmlList.length; i++) {
+                        if (progressText) {
+                            progressText.textContent = `جاري تجهيز الصفحة ${i + 1} من ${pageHtmlList.length}...`;
+                        }
+
+                        host.innerHTML = pageHtmlList[i];
+                        const pageEl = host.querySelector('#pdfCapturePage');
+                        const captureHeight = Math.max(pageEl.scrollHeight, pageEl.offsetHeight, 1020);
+
+                        const canvas = await window.html2canvas(pageEl, {
+                            scale: 2,
+                            useCORS: true,
+                            backgroundColor: '#ffffff',
+                            logging: false,
+                            scrollX: 0,
+                            scrollY: 0,
+                            x: 0,
+                            y: 0,
+                            width: 720,
+                            height: captureHeight,
+                            windowWidth: 720,
+                            windowHeight: captureHeight + 40,
+                            onclone: function(clonedDoc) {
+                                clonedDoc.documentElement.setAttribute('dir', 'ltr');
+                                clonedDoc.documentElement.style.cssText = 'margin:0 !important; padding:0 !important; width:720px !important; overflow:visible !important; background:#ffffff !important;';
+                                clonedDoc.body.style.cssText = 'margin:0 !important; padding:0 !important; width:720px !important; overflow:visible !important; background:#ffffff !important;';
+
+                                Array.from(clonedDoc.body.children).forEach(child => {
+                                    if (child.id !== 'pdfCaptureHost') {
+                                        child.style.display = 'none';
+                                    }
+                                });
+
+                                const clonedHost = clonedDoc.getElementById('pdfCaptureHost');
+                                if (clonedHost) {
+                                    clonedHost.style.cssText = 'position:absolute !important; top:0 !important; left:0 !important; right:auto !important; width:720px !important; margin:0 !important; padding:0 !important; direction:ltr !important; background:#ffffff !important;';
+                                }
+                            }
+                        });
+
+                        const imgData = canvas.toDataURL('image/jpeg', 0.95);
+                        if (i > 0) pdf.addPage('a4', 'portrait');
+
+                        const marginY = 10;
+                        const maxW = 190;
+                        const maxH = 277;
+
+                        let renderW = maxW;
+                        let renderH = (canvas.height * renderW) / canvas.width;
+                        if (renderH > maxH) {
+                            renderH = maxH;
+                            renderW = (canvas.width * renderH) / canvas.height;
+                        }
+                        const offsetX = (210 - renderW) / 2;
+
+                        pdf.addImage(imgData, 'JPEG', offsetX, marginY, renderW, renderH, undefined, 'FAST');
+                    }
+
+                    return pdf.output('blob');
+                } finally {
+                    if (host.parentNode) document.body.removeChild(host);
+                }
             } finally {
-                if (host.parentNode) document.body.removeChild(host);
                 overlay.classList.add('hidden');
             }
         }
