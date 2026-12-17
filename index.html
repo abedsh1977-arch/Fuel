@@ -490,14 +490,24 @@
                         </div>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-4 mb-3 px-2 py-2 bg-slate-50 rounded-xl border border-slate-200 text-xs">
-                        <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
-                            <input type="checkbox" id="optShowBenfSummary" checked onchange="renderCurrentReportView()" class="w-4 h-4 accent-blue-600 rounded">
-                            <span>إظهار التجميعية حسب الجهة (أولاً)</span>
-                        </label>
-                        <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
-                            <input type="checkbox" id="optShowNotesCol" onchange="renderCurrentReportView()" class="w-4 h-4 accent-blue-600 rounded">
-                            <span>إظهار عمود الملاحظات</span>
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-3 px-2.5 py-2 bg-slate-50 rounded-xl border border-slate-200 text-xs">
+                        <div class="flex flex-wrap items-center gap-4">
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
+                                <input type="checkbox" id="optShowBenfSummary" checked onchange="renderCurrentReportView()" class="w-4 h-4 accent-blue-600 rounded">
+                                <span>إظهار التجميعية حسب الجهة (أولاً)</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
+                                <input type="checkbox" id="optShowNotesCol" onchange="renderCurrentReportView()" class="w-4 h-4 accent-blue-600 rounded">
+                                <span>إظهار عمود الملاحظات</span>
+                            </label>
+                        </div>
+                        <label class="flex items-center gap-1.5 font-semibold text-slate-700">
+                            <span>جودة PDF:</span>
+                            <select id="pdfQualitySelect" onchange="onPdfQualityChange()" class="border border-slate-300 rounded-lg px-2 py-1 text-[11px] bg-white font-semibold">
+                                <option value="lite">خفيف وسريع (للنت الضعيف)</option>
+                                <option value="balanced" selected>متوازن (سريع وواضح)</option>
+                                <option value="high">دقة عالية</option>
+                            </select>
                         </label>
                     </div>
 
@@ -511,7 +521,7 @@
                         <button type="button" onclick="shareExcel()" class="bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold py-2.5 rounded-xl shadow-sm transition">مشاركة Excel</button>
                         <button type="button" onclick="exportPDF()" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold py-2.5 rounded-xl shadow-sm transition">تنزيل PDF</button>
                         <button type="button" onclick="sharePDF()" class="bg-red-500 hover:bg-red-600 text-white text-xs font-bold py-2.5 rounded-xl shadow-sm transition">مشاركة PDF</button>
-                        <button type="button" onclick="window.print()" class="col-span-2 md:col-span-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2.5 rounded-xl shadow-sm transition">🖨️ طباعة</button>
+                        <button type="button" onclick="window.print()" title="طباعة أو حفظ كملف PDF نصي فوري دون انتظار تحميل مكتبات" class="col-span-2 md:col-span-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2.5 rounded-xl shadow-sm transition">🖨️ طباعة / PDF فوري</button>
                     </div>
                 </div>
 
@@ -743,6 +753,10 @@
         let legacyUsersForMigration = [];
 
         let isSavingData = false;
+        let isExporting = false;
+        let isRealtimeConnected = false;
+        let hasInitialFuelSync = false;
+        let initialFuelSyncResolvers = [];
         let toastTimer = null;
         let searchDebounceTimer = null;
         let currentReportPage = 1;
@@ -846,32 +860,78 @@
             if (btn) btn.classList.add('hidden');
         }
 
-        // --- محمّل كسول للمكتبات الثقيلة ---
+        // --- محمّل كسول للمكتبات مع مهلة وإعادة محاولة تلقائية للإنترنت الضعيف ---
         const scriptLoadCache = {};
-        function loadScriptOnce(src, checkReady) {
-            if (checkReady()) return Promise.resolve();
-            if (scriptLoadCache[src]) return scriptLoadCache[src];
-            scriptLoadCache[src] = new Promise((resolve, reject) => {
+        function loadScriptAttempt(src, checkReady, timeoutMs = 15000) {
+            return new Promise((resolve, reject) => {
+                if (checkReady()) return resolve();
+                let done = false;
                 const s = document.createElement('script');
+                const timer = setTimeout(() => {
+                    if (done) return;
+                    done = true;
+                    s.remove();
+                    reject(new Error('TIMEOUT: ' + src));
+                }, timeoutMs);
                 s.src = src;
                 s.async = true;
-                s.onload = () => checkReady() ? resolve() : reject(new Error('Library loaded but global missing: ' + src));
+                s.onload = () => {
+                    if (done) return;
+                    done = true;
+                    clearTimeout(timer);
+                    checkReady() ? resolve() : reject(new Error('Library loaded but global missing: ' + src));
+                };
                 s.onerror = () => {
-                    delete scriptLoadCache[src];
+                    if (done) return;
+                    done = true;
+                    clearTimeout(timer);
+                    s.remove();
                     reject(new Error('Failed to load script: ' + src));
                 };
                 document.head.appendChild(s);
             });
+        }
+
+        function loadScriptOnce(src, checkReady, maxRetries = 2, progressCb = null) {
+            if (checkReady()) return Promise.resolve();
+            if (scriptLoadCache[src]) return scriptLoadCache[src];
+            scriptLoadCache[src] = (async () => {
+                let lastErr = null;
+                for (let attempt = 1; attempt <= maxRetries; attempt++) {
+                    try {
+                        if (attempt > 1 && progressCb) {
+                            progressCb(`ضعف في الإنترنت — إعادة المحاولة (${attempt}/${maxRetries})...`);
+                        }
+                        await loadScriptAttempt(src, checkReady, 15000);
+                        return;
+                    } catch (err) {
+                        lastErr = err;
+                    }
+                }
+                delete scriptLoadCache[src];
+                throw lastErr || new Error('Failed to load: ' + src);
+            })();
             return scriptLoadCache[src];
         }
 
         async function ensureExcelLib() {
             if (window.XLSX) return;
-            showToast('جاري تحميل محرك Excel...', 'info');
-            await loadScriptOnce(
-                'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js',
-                () => typeof window.XLSX !== 'undefined'
-            );
+            const overlay = document.getElementById('pdfLoadingOverlay');
+            const titleEl = document.getElementById('pdfOverlayTitle');
+            const progressEl = document.getElementById('pdfProgressText');
+            if (titleEl) titleEl.textContent = 'جاري تحميل محرك Excel...';
+            if (progressEl) progressEl.textContent = 'يُحمَّل ويُحفَظ على الجهاز مرة واحدة فقط';
+            if (overlay) overlay.classList.remove('hidden');
+            try {
+                await loadScriptOnce(
+                    'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js',
+                    () => typeof window.XLSX !== 'undefined',
+                    2,
+                    (msg) => { if (progressEl) progressEl.textContent = msg; }
+                );
+            } finally {
+                if (overlay) overlay.classList.add('hidden');
+            }
         }
 
         async function ensurePdfLibs() {
@@ -879,17 +939,45 @@
             const titleEl = document.getElementById('pdfOverlayTitle');
             const progressEl = document.getElementById('pdfProgressText');
             if (titleEl) titleEl.textContent = 'جاري تحميل محرك PDF...';
-            if (progressEl) progressEl.textContent = 'يتم التحميل مرة واحدة فقط لهذه الجلسة';
+            if (progressEl) progressEl.textContent = 'يُحمَّل ويُحفَظ على الجهاز مرة واحدة فقط';
             await Promise.all([
                 loadScriptOnce(
                     'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
-                    () => typeof window.html2canvas === 'function'
+                    () => typeof window.html2canvas === 'function',
+                    2,
+                    (msg) => { if (progressEl) progressEl.textContent = msg; }
                 ),
                 loadScriptOnce(
                     'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
-                    () => typeof window.jspdf !== 'undefined'
+                    () => typeof window.jspdf !== 'undefined',
+                    2,
+                    (msg) => { if (progressEl) progressEl.textContent = msg; }
                 )
             ]);
+        }
+
+        function onPdfQualityChange() {
+            const sel = document.getElementById('pdfQualitySelect');
+            if (!sel) return;
+            try { localStorage.setItem('fuelPdfQuality', sel.value); } catch (_) {}
+        }
+
+        function getPdfQualityConfig() {
+            const sel = document.getElementById('pdfQualitySelect');
+            const mode = (sel && sel.value) ? sel.value : (localStorage.getItem('fuelPdfQuality') || 'balanced');
+            if (mode === 'lite') return { scale: 1.25, jpegQuality: 0.68, label: 'خفيف' };
+            if (mode === 'high') return { scale: 2.0, jpegQuality: 0.90, label: 'دقة عالية' };
+            return { scale: 1.5, jpegQuality: 0.78, label: 'متوازن' };
+        }
+
+        function restoreSavedPdfQuality() {
+            try {
+                const saved = localStorage.getItem('fuelPdfQuality');
+                const sel = document.getElementById('pdfQualitySelect');
+                if (sel && saved && ['lite', 'balanced', 'high'].includes(saved)) {
+                    sel.value = saved;
+                }
+            } catch (_) {}
         }
 
         function showToast(message, type = 'success') {
@@ -1178,10 +1266,23 @@
             }
         }
 
-        async function getCloudData(path) {
+        function promiseWithTimeout(promise, timeoutMs) {
+            return new Promise((resolve, reject) => {
+                const timer = setTimeout(() => reject(new Error('TIMEOUT')), timeoutMs);
+                promise.then(
+                    (val) => { clearTimeout(timer); resolve(val); },
+                    (err) => { clearTimeout(timer); reject(err); }
+                );
+            });
+        }
+
+        async function getCloudData(path, timeoutMs = 9000) {
             if (!window.fbDb) return { ok: false, exists: false, data: null, raw: null };
             try {
-                const snapshot = await window.fbGet(window.fbChild(window.fbRef(window.fbDb), path));
+                const snapshot = await promiseWithTimeout(
+                    window.fbGet(window.fbChild(window.fbRef(window.fbDb), path)),
+                    timeoutMs
+                );
                 if (!snapshot.exists()) return { ok: true, exists: false, data: null, raw: null };
                 const raw = snapshot.val();
                 let val = raw;
@@ -1192,6 +1293,30 @@
             } catch (e) {
                 return { ok: false, exists: false, data: null, raw: null, error: e };
             }
+        }
+
+        function resolveInitialFuelSyncWaiters(ok) {
+            hasInitialFuelSync = hasInitialFuelSync || ok;
+            const list = initialFuelSyncResolvers.splice(0);
+            list.forEach((fn) => fn(ok));
+        }
+
+        function waitForInitialFuelSync(timeoutMs = 6000) {
+            if (hasInitialFuelSync) return Promise.resolve(true);
+            return new Promise((resolve) => {
+                let done = false;
+                const timer = setTimeout(() => {
+                    if (done) return;
+                    done = true;
+                    resolve(false);
+                }, timeoutMs);
+                initialFuelSyncResolvers.push((ok) => {
+                    if (done) return;
+                    done = true;
+                    clearTimeout(timer);
+                    resolve(ok);
+                });
+            });
         }
 
         async function saveCloudData(path, data) {
@@ -1253,11 +1378,26 @@
                 try { if (typeof unsub === 'function') unsub(); } catch (_) {}
             });
             realtimeUnsubscribes = [];
+            isRealtimeConnected = false;
+            hasInitialFuelSync = false;
+            resolveInitialFuelSyncWaiters(false);
         }
 
         function attachRealtimeListeners() {
             detachRealtimeListeners();
             if (!window.fbDb || typeof window.fbOnValue !== 'function' || !currentUser) return;
+
+            // متابعة حالة الاتصال الفعلية بالسحابة لتفادي أي طلبات متكررة عند ضعف الإنترنت
+            realtimeUnsubscribes.push(
+                window.fbOnValue(window.fbRef(window.fbDb, '.info/connected'), (snap) => {
+                    isRealtimeConnected = snap.val() === true;
+                    if (!isRealtimeConnected) {
+                        window.setSyncStatus('syncing', 'اتصال ضعيف / جاري إعادة الربط...');
+                    } else if (hasInitialFuelSync) {
+                        window.setSyncStatus('ok', `${isLegacySession ? 'وضع انتقالي' : 'متصل آمن'} • ${formatTimeShortEn()}`);
+                    }
+                })
+            );
 
             realtimeUnsubscribes.push(
                 window.fbOnValue(window.fbRef(window.fbDb, 'fuelData'), (snapshot) => {
@@ -1267,12 +1407,15 @@
                         fuelKeyById.clear();
                         localStorage.setItem('fuelData', JSON.stringify([]));
                     }
+                    hasInitialFuelSync = true;
+                    resolveInitialFuelSyncWaiters(true);
                     window.setSyncStatus('ok', `${isLegacySession ? 'وضع انتقالي' : 'متصل آمن'} • ${formatTimeShortEn()}`);
                     if (!currentUser) return;
                     if (activeTabId === 'report-tab') renderCurrentReportView();
                     else if (activeTabId === 'audit-tab') generateAuditReport(true);
                 }, (err) => {
                     console.error('Realtime fuelData error:', err);
+                    resolveInitialFuelSyncWaiters(false);
                     window.setSyncStatus('error', 'انقطع التزامن');
                 })
             );
@@ -1348,6 +1491,7 @@
             localStorage.removeItem('loggedInUser');
             localStorage.removeItem('appUsers');
 
+            restoreSavedPdfQuality();
             document.getElementById('dateInput').value = getTodayString();
             document.getElementById('trucksInput').value = "1";
 
@@ -1359,8 +1503,12 @@
                         currentUser = { ...profRes.raw, uid: fbUser.uid };
                         isLegacySession = false;
                         legacyPassInMemory = null;
-                        await loadCloudToLocal();
+                        const hasCachedFuel = Boolean(localStorage.getItem('fuelData'));
                         attachRealtimeListeners();
+                        if (!hasCachedFuel) {
+                            window.setSyncStatus('syncing', 'جاري جلب البيانات...');
+                            await waitForInitialFuelSync(6000);
+                        }
                         enterAuthenticatedApp();
                         if (currentUser.role === 'admin') checkLegacyMigrationStatus();
                         return;
@@ -1432,8 +1580,12 @@
                             currentUser = { ...profRes.raw, uid };
                             isLegacySession = false;
                             legacyPassInMemory = null;
-                            await loadCloudToLocal();
+                            const hasCachedFuel = Boolean(localStorage.getItem('fuelData'));
                             attachRealtimeListeners();
+                            if (!hasCachedFuel) {
+                                window.setSyncStatus('syncing', 'جاري جلب البيانات...');
+                                await waitForInitialFuelSync(6000);
+                            }
                             enterAuthenticatedApp();
                             if (currentUser.role === 'admin') checkLegacyMigrationStatus();
                             showToast(`أهلاً بك، ${currentUser.name}`);
@@ -1958,7 +2110,9 @@
 
         // --- أداة فحص سلامة البيانات الحالية ---
         async function runDataQualityAudit() {
-            await loadCloudToLocal();
+            if (!(isRealtimeConnected && hasInitialFuelSync)) {
+                await loadCloudToLocal();
+            }
             const data = (JSON.parse(localStorage.getItem('fuelData')) || []).filter(r => r && !r.isDeleted);
             const container = document.getElementById('dataQualityResults');
             if (!container) return;
@@ -2144,6 +2298,14 @@
             else if (action === 'delete-txn') deleteRecord(actionBtn.dataset.id);
             else if (action === 'toggle-user-active') toggleUserActive(actionBtn.dataset.uid, actionBtn.dataset.next === 'true');
             else if (action === 'delete-setting') deleteSetting(actionBtn.dataset.key, Number(actionBtn.dataset.index));
+        });
+
+        window.addEventListener('online', () => {
+            window.setSyncStatus('syncing', 'عاد الاتصال — جاري المزامنة...');
+        });
+        window.addEventListener('offline', () => {
+            isRealtimeConnected = false;
+            window.setSyncStatus('error', 'لا يوجد إنترنت (وضع القراءة المحلية)');
         });
 
         window.addEventListener('beforeprint', function() {
@@ -2412,10 +2574,12 @@
             submitBtn.textContent = 'جاري التحقق والمزامنة...';
 
             try {
-                const synced = await loadCloudToLocal();
-                if (!synced) {
-                    alert('تعذر المزامنة مع السحابة قبل الحفظ. يرجى التحقق من الإنترنت والمحاولة مرة أخرى.');
-                    return;
+                if (!(isRealtimeConnected && hasInitialFuelSync && fuelKeyById.size >= 0)) {
+                    const synced = await loadCloudToLocal();
+                    if (!synced) {
+                        alert('تعذر المزامنة مع السحابة قبل الحفظ. يرجى التحقق من الإنترنت والمحاولة مرة أخرى.');
+                        return;
+                    }
                 }
 
                 let data = JSON.parse(localStorage.getItem('fuelData')) || [];
@@ -2444,6 +2608,10 @@
                     if (!okPass) return;
 
                     submitBtn.textContent = 'جاري حفظ التعديل ذرياً...';
+                    if (!fuelKeyById.has(String(editingId))) {
+                        await loadCloudToLocal();
+                        data = JSON.parse(localStorage.getItem('fuelData')) || [];
+                    }
                     const oldRecord = data.find(r => r && String(r.id) === String(editingId) && !r.isDeleted);
                     const oldFbKey = fuelKeyById.get(String(editingId));
 
@@ -2688,8 +2856,10 @@
             const okPass = await verifyAdminPassword('تأكيد حذف معاملة', 'أدخل كلمة مرور المدير لحذف هذه المعاملة:');
             if (!okPass) return;
 
-            const synced = await loadCloudToLocal();
-            if (!synced) return alert('تعذر الاتصال بالسحابة، لا يمكن الحذف حالياً.');
+            if (!(isRealtimeConnected && hasInitialFuelSync && fuelKeyById.has(String(txnId)))) {
+                const synced = await loadCloudToLocal();
+                if (!synced) return alert('تعذر الاتصال بالسحابة، لا يمكن الحذف حالياً.');
+            }
 
             let data = JSON.parse(localStorage.getItem('fuelData')) || [];
             const record = data.find(r => r && String(r.id) === String(txnId) && !r.isDeleted);
@@ -2946,7 +3116,17 @@
 
         async function generateReport(skipReload = false) {
             if (!skipReload) {
-                await loadCloudToLocal();
+                if (isRealtimeConnected && hasInitialFuelSync) {
+                    updateSelectOptions(true);
+                    currentReportPage = 1;
+                    renderCurrentReportView();
+                    showToast('تم تحديث التقرير فوراً من البيانات المتزامنة');
+                    return;
+                }
+                const synced = await loadCloudToLocal();
+                if (!synced) {
+                    showToast('الإنترنت ضعيف — تم عرض آخر بيانات محفوظة', 'info');
+                }
                 updateSelectOptions(true);
             }
             currentReportPage = 1;
@@ -2954,7 +3134,7 @@
         }
 
         async function generateAuditReport(skipReload = false) {
-            if (!skipReload) {
+            if (!skipReload && !(isRealtimeConnected && hasInitialFuelSync)) {
                 await loadCloudToLocal();
             }
             let data = JSON.parse(localStorage.getItem('fuelData')) || [];
@@ -3307,19 +3487,25 @@
         }
 
         async function exportExcel() {
+            if (isExporting) return;
+            isExporting = true;
             try {
                 await ensureExcelLib();
                 const wb = buildStyledExcelWorkbook();
                 const fileName = getReportFileName();
                 XLSX.writeFile(wb, fileName + ".xlsx");
-                showToast('تم تنزيل ملف Excel بنجاح (أرقام إنجليزية قابلة للجمع)');
+                showToast('تم تنزيل ملف Excel بنجاح');
             } catch (e) {
                 console.error(e);
-                alert("حدث خطأ أثناء إنشاء ملف Excel.");
+                alert("تعذر تحميل أو إنشاء ملف Excel بسبب ضعف الإنترنت. أعد المحاولة بعد لحظات.");
+            } finally {
+                isExporting = false;
             }
         }
 
         async function shareExcel() {
+            if (isExporting) return;
+            isExporting = true;
             try {
                 await ensureExcelLib();
                 const wb = buildStyledExcelWorkbook();
@@ -3332,6 +3518,7 @@
                     try {
                         await navigator.share({ files: [file], title: 'تقرير المحروقات', text: 'مرفق التقرير بصيغة Excel' });
                     } catch (e) {
+                        if (e && e.name === 'AbortError') return;
                         console.error(e);
                     }
                 } else {
@@ -3339,7 +3526,9 @@
                 }
             } catch (e) {
                 console.error(e);
-                alert("حدث خطأ أثناء مشاركة ملف Excel.");
+                alert("تعذر تحميل أو مشاركة ملف Excel بسبب ضعف الإنترنت. أعد المحاولة بعد لحظات.");
+            } finally {
+                isExporting = false;
             }
         }
 
@@ -3399,13 +3588,13 @@
 
             const rowHtmlList = filteredData.map((item, idx) => `
                 <tr style="background-color:${idx % 2 === 1 ? '#f8fafc' : '#ffffff'};">
-                    <td style="border:1px solid #cbd5e1; padding:6px 5px; font-weight:700; color:#1e40af; text-align:center;"><span dir="ltr">${escapeEnHtml(item.serialNo || '-')}</span></td>
-                    <td style="border:1px solid #cbd5e1; padding:6px 5px; text-align:center; white-space:nowrap;"><span dir="ltr">${escapeEnHtml(item.date)}</span></td>
-                    <td style="border:1px solid #cbd5e1; padding:6px 5px; text-align:center;">${escapeEnHtml(item.beneficiary)}</td>
-                    <td style="border:1px solid #cbd5e1; padding:6px 5px; text-align:center;">${escapeEnHtml(item.type)}</td>
-                    <td style="border:1px solid #cbd5e1; padding:6px 5px; font-weight:600; text-align:center; white-space:nowrap;"><span dir="ltr">${formatNumber(item.trucks || 1)}</span>&nbsp;شاحنة</td>
-                    <td style="border:1px solid #cbd5e1; padding:6px 5px; text-align:center; white-space:nowrap;"><span dir="ltr" style="font-weight:700;">${formatNumber(item.quantity)}</span>&nbsp;<span style="color:#64748b; font-size:11px;">${escapeHtml(item.unit || '')}</span></td>
-                    ${showNotesCol ? `<td style="border:1px solid #cbd5e1; padding:6px 5px; text-align:center; color:#475569; font-size:10px;">${escapeEnHtml(item.notes || '-')}</td>` : ''}
+                    <td style="border:1px solid #cbd5e1; padding:4px 5px; font-weight:700; color:#1e40af; text-align:center; font-size:11px;"><span dir="ltr">${escapeEnHtml(item.serialNo || '-')}</span></td>
+                    <td style="border:1px solid #cbd5e1; padding:4px 5px; text-align:center; white-space:nowrap; font-size:11px;"><span dir="ltr">${escapeEnHtml(item.date)}</span></td>
+                    <td style="border:1px solid #cbd5e1; padding:4px 5px; text-align:center; font-size:11px;">${escapeEnHtml(item.beneficiary)}</td>
+                    <td style="border:1px solid #cbd5e1; padding:4px 5px; text-align:center; font-size:11px;">${escapeEnHtml(item.type)}</td>
+                    <td style="border:1px solid #cbd5e1; padding:4px 5px; font-weight:600; text-align:center; white-space:nowrap; font-size:11px;"><span dir="ltr">${formatNumber(item.trucks || 1)}</span>&nbsp;شاحنة</td>
+                    <td style="border:1px solid #cbd5e1; padding:4px 5px; text-align:center; white-space:nowrap; font-size:11px;"><span dir="ltr" style="font-weight:700;">${formatNumber(item.quantity)}</span>&nbsp;<span style="color:#64748b; font-size:10px;">${escapeHtml(item.unit || '')}</span></td>
+                    ${showNotesCol ? `<td style="border:1px solid #cbd5e1; padding:4px 5px; text-align:center; color:#475569; font-size:10px;">${escapeEnHtml(item.notes || '-')}</td>` : ''}
                 </tr>
             `);
 
@@ -3513,7 +3702,7 @@
             `;
             document.body.appendChild(measureBox);
 
-            const maxContentHeightPx = 960;
+            const maxContentHeightPx = 985;
             const headerHeight = measureBox.querySelector('#m-header').offsetHeight || 115;
             const theadHeight = measureBox.querySelector('thead').offsetHeight || 36;
             const benfHeight = showBenfSummary ? (measureBox.querySelector('#m-benf').offsetHeight || 200) : 0;
@@ -3595,14 +3784,18 @@
             const overlay = document.getElementById('pdfLoadingOverlay');
             const titleEl = document.getElementById('pdfOverlayTitle');
             const progressText = document.getElementById('pdfProgressText');
+            const qCfg = getPdfQualityConfig();
             overlay.classList.remove('hidden');
 
             try {
                 await ensurePdfLibs();
-                if (titleEl) titleEl.textContent = 'جاري تجهيز ملف PDF...';
+                if (titleEl) titleEl.textContent = `جاري تجهيز ملف PDF (${qCfg.label})...`;
 
+                // عدم التعليق طويلاً إذا تأخر تحميل الخط العربي على الإنترنت الضعيف
                 if (document.fonts && document.fonts.ready) {
-                    try { await document.fonts.ready; } catch (_) {}
+                    try {
+                        await promiseWithTimeout(document.fonts.ready, 1200);
+                    } catch (_) {}
                 }
 
                 const pageHtmlList = buildPdfPagesList();
@@ -3619,16 +3812,19 @@
                         if (progressText) {
                             progressText.textContent = `جاري تجهيز الصفحة ${i + 1} من ${pageHtmlList.length}...`;
                         }
+                        // منح المتصفح لحظة لتحديث شريط التقدم ومنع تجمد الهاتف
+                        await new Promise((r) => setTimeout(r, 0));
 
                         host.innerHTML = pageHtmlList[i];
                         const pageEl = host.querySelector('#pdfCapturePage');
                         const captureHeight = Math.max(pageEl.scrollHeight, pageEl.offsetHeight, 1020);
 
                         const canvas = await window.html2canvas(pageEl, {
-                            scale: 2,
+                            scale: qCfg.scale,
                             useCORS: true,
                             backgroundColor: '#ffffff',
                             logging: false,
+                            removeContainer: true,
                             scrollX: 0,
                             scrollY: 0,
                             x: 0,
@@ -3642,9 +3838,14 @@
                                 clonedDoc.documentElement.style.cssText = 'margin:0 !important; padding:0 !important; width:720px !important; overflow:visible !important; background:#ffffff !important;';
                                 clonedDoc.body.style.cssText = 'margin:0 !important; padding:0 !important; width:720px !important; overflow:visible !important; background:#ffffff !important;';
 
+                                // حذف العناصر غير اللازمة وكتل CSS الضخمة داخل النسخة المؤقتة لتسريع الالتقاط على الهاتف
                                 Array.from(clonedDoc.body.children).forEach(child => {
-                                    if (child.id !== 'pdfCaptureHost') {
-                                        child.style.display = 'none';
+                                    if (child.id !== 'pdfCaptureHost') child.remove();
+                                });
+                                Array.from(clonedDoc.head.querySelectorAll('script')).forEach(el => el.remove());
+                                Array.from(clonedDoc.head.querySelectorAll('style')).forEach(st => {
+                                    if (st.textContent.length > 8000 && !st.textContent.includes('@font-face')) {
+                                        st.remove();
                                     }
                                 });
 
@@ -3655,18 +3856,23 @@
                             }
                         });
 
-                        const imgData = canvas.toDataURL('image/jpeg', 0.95);
+                        const imgData = canvas.toDataURL('image/jpeg', qCfg.jpegQuality);
+                        // تحرير ذاكرة الرسم فوراً للهواتف الضعيفة
+                        canvas.width = 0;
+                        canvas.height = 0;
+
                         if (i > 0) pdf.addPage('a4', 'portrait');
 
                         const marginY = 10;
                         const maxW = 190;
                         const maxH = 277;
 
+                        // حساب الأبعاد من نسبة الصفحة الملتقطة ثابتة 720 / captureHeight
                         let renderW = maxW;
-                        let renderH = (canvas.height * renderW) / canvas.width;
+                        let renderH = (captureHeight * renderW) / 720;
                         if (renderH > maxH) {
                             renderH = maxH;
-                            renderW = (canvas.width * renderH) / canvas.height;
+                            renderW = (720 * renderH) / captureHeight;
                         }
                         const offsetX = (210 - renderW) / 2;
 
@@ -3682,26 +3888,40 @@
             }
         }
 
+        function formatFileSizeKb(bytes) {
+            return `${formatNumber(Math.max(1, Math.round(bytes / 1024)))} KB`;
+        }
+
+        function downloadBlobFallback(blob, filename) {
+            const blobUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = blobUrl;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+        }
+
         async function exportPDF() {
+            if (isExporting) return;
+            isExporting = true;
             const fileName = getReportFileName();
             try {
                 const pdfBlob = await generatePdfBlob();
-                const blobUrl = URL.createObjectURL(pdfBlob);
-                const a = document.createElement('a');
-                a.href = blobUrl;
-                a.download = fileName + '.pdf';
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(blobUrl);
-                showToast('تم تنزيل ملف PDF بنجاح');
+                downloadBlobFallback(pdfBlob, fileName + '.pdf');
+                showToast(`تم تنزيل ملف PDF بنجاح (${formatFileSizeKb(pdfBlob.size)})`);
             } catch (e) {
                 console.error(e);
-                alert("حدث خطأ أثناء إنشاء ملف PDF.");
+                alert("تعذر تحميل أو إنشاء ملف PDF بسبب ضعف الإنترنت. يمكنك استخدام زر «طباعة / PDF فوري» (لا يحتاج إنترنت ولا مكتبات خارجية) أو إعادة المحاولة.");
+            } finally {
+                isExporting = false;
             }
         }
 
         async function sharePDF() {
+            if (isExporting) return;
+            isExporting = true;
             const fileName = getReportFileName();
             try {
                 const pdfBlob = await generatePdfBlob();
@@ -3713,30 +3933,20 @@
                             title: 'تقرير المحروقات',
                             text: 'مرفق التقرير'
                         });
+                        showToast(`تم تجهيز PDF (${formatFileSizeKb(pdfBlob.size)})`);
                     } catch (err) {
                         if (err && err.name === 'AbortError') return;
-                        const blobUrl = URL.createObjectURL(pdfBlob);
-                        const a = document.createElement('a');
-                        a.href = blobUrl;
-                        a.download = fileName + '.pdf';
-                        document.body.appendChild(a);
-                        a.click();
-                        document.body.removeChild(a);
-                        URL.revokeObjectURL(blobUrl);
+                        downloadBlobFallback(pdfBlob, fileName + '.pdf');
                     }
                 } else {
-                    const blobUrl = URL.createObjectURL(pdfBlob);
-                    const a = document.createElement('a');
-                    a.href = blobUrl;
-                    a.download = fileName + '.pdf';
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                    URL.revokeObjectURL(blobUrl);
+                    downloadBlobFallback(pdfBlob, fileName + '.pdf');
+                    showToast(`تم تنزيل PDF (${formatFileSizeKb(pdfBlob.size)})`);
                 }
             } catch (e) {
                 console.error(e);
-                alert("حدث خطأ أثناء مشاركة ملف PDF.");
+                alert("تعذر تحميل أو مشاركة ملف PDF بسبب ضعف الإنترنت. يمكنك استخدام زر «طباعة / PDF فوري» أو إعادة المحاولة.");
+            } finally {
+                isExporting = false;
             }
         }
     </script>
