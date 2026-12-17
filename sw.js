@@ -1,5 +1,5 @@
-const APP_CACHE = 'fuel-app-pwa-v5';
-const CDN_CACHE = 'fuel-app-cdn-v1';
+const APP_CACHE = 'fuel-app-pwa-v6';
+const CDN_CACHE = 'fuel-app-cdn-v2';
 const CORE_ASSETS = [
     './',
     './index.html',
@@ -63,7 +63,7 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // 1) مكتبات التصدير والخطوط (CDN): Cache-First لتُحمّل مرة واحدة فقط وتعمل حتى مع النت الضعيف
+    // مكتبات التصدير والخطوط (CDN): Cache-First لتُحمّل مرة واحدة فقط
     if (STATIC_CDN_HOSTS.has(url.hostname)) {
         event.respondWith(
             caches.open(CDN_CACHE).then((cache) =>
@@ -81,7 +81,7 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // 2) ملفات التطبيق نفسها: Network-First مع مهلة 3 ثوانٍ ثم النسخة المخزّنة لتفادي التعليق عند ضعف النت
+    // ملفات التطبيق نفسها: Network-First بمهلة 3 ثوانٍ ثم النسخة المخزّنة
     if (url.origin === self.location.origin) {
         event.respondWith(
             fetchWithTimeout(req, 3000)
