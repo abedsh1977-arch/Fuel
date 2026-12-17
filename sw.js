@@ -1,5 +1,5 @@
-const APP_CACHE = 'fuel-app-pwa-v6';
-const CDN_CACHE = 'fuel-app-cdn-v2';
+const APP_CACHE = 'fuel-app-pwa-v8';
+const CDN_CACHE = 'fuel-app-cdn-v3';
 const CORE_ASSETS = [
     './',
     './index.html',
@@ -63,7 +63,7 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // مكتبات التصدير والخطوط (CDN): Cache-First لتُحمّل مرة واحدة فقط
+    // مكتبات التصدير والخطوط: Cache-First لتُحمّل مرة واحدة فقط
     if (STATIC_CDN_HOSTS.has(url.hostname)) {
         event.respondWith(
             caches.open(CDN_CACHE).then((cache) =>

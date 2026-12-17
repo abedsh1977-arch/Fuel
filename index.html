@@ -339,13 +339,19 @@
         .mnav-btn .mnav-ico { font-size: 18px; line-height: 1.1; }
         .mnav-btn.active { color: var(--primary); background: var(--primary-soft); }
         .nav-dot-alert {
-            width: 8px;
-            height: 8px;
+            width: 7px;
+            height: 7px;
             border-radius: 50%;
             background: #f59e0b;
+            display: inline-block;
+            margin-right: 5px;
+            vertical-align: middle;
+        }
+        .mnav-btn .nav-dot-alert {
             position: absolute;
             top: 6px;
-            left: 22%;
+            left: 26%;
+            margin-right: 0;
         }
 
         /* Cards & Panels */
@@ -509,7 +515,24 @@
             font-size: 12px;
         }
 
-        /* Dashboard SVG Charts */
+        /* Dashboard KPIs, Meaningful HTML/CSS Stacked Charts & Legend */
+        .kpi-card { border-top: 3px solid var(--border); position: relative; }
+        .kpi-accent-slate { border-top-color: #475569; }
+        .kpi-accent-liquid { background-image: linear-gradient(to left, #2563eb 0%, #2563eb 50%, #ea580c 50%, #ea580c 100%); background-size: 100% 3px; background-repeat: no-repeat; background-position: top; border-top-width: 0; padding-top: 17px; }
+        .kpi-accent-gas { border-top-color: #059669; }
+        .kpi-accent-top { border-top-color: #4f46e5; }
+        .kpi-scope { font-size: 9.5px; color: var(--text-muted); font-weight: 600; background: var(--surface-soft); border: 1px solid var(--border-soft); border-radius: 999px; padding: 1px 6px; white-space: nowrap; }
+        .kpi-split { display: flex; flex-wrap: wrap; gap: 6px; font-size: 10.5px; margin-top: 3px; font-weight: 600; }
+        .fuel-dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; flex-shrink: 0; vertical-align: middle; }
+        .dot-diesel { background: #2563eb; }
+        .dot-petrol { background: #ea580c; }
+        .dot-gas { background: #059669; }
+        .dot-other { background: #64748b; }
+        .trend-pill { display: inline-flex; align-items: center; gap: 2px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; }
+        .trend-up { background: var(--emerald-soft); color: #059669; }
+        .trend-down { background: var(--danger-soft); color: #dc2626; }
+        .trend-flat { background: var(--surface-muted); color: var(--text-soft); }
+
         .charts-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 10px; }
         @media (min-width: 768px) { .charts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         .chart-card {
@@ -519,7 +542,54 @@
             padding: 12px 14px;
             box-shadow: var(--shadow-sm);
         }
-        .chart-title { font-size: 12px; font-weight: 700; color: var(--text-soft); margin-bottom: 8px; }
+        .chart-title { font-size: 12px; font-weight: 700; color: var(--text-soft); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .chart-sub { font-size: 10px; color: var(--text-muted); font-weight: 600; }
+
+        /* Horizontal Stacked Beneficiary Bars (zero RTL clipping or overlap) */
+        .hbar-list { display: flex; flex-direction: column; gap: 8px; }
+        .hbar-row { display: flex; align-items: center; gap: 8px; font-size: 11px; }
+        .hbar-name { flex: 0 0 112px; min-width: 0; font-weight: 700; color: var(--text); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        @media (min-width: 480px) { .hbar-name { flex-basis: 132px; } }
+        .hbar-track { flex: 1; min-width: 40px; height: 14px; background: var(--surface-muted); border-radius: 6px; overflow: hidden; display: flex; }
+        .hbar-seg-wrap { height: 100%; display: flex; overflow: hidden; border-radius: 6px; }
+        .hbar-seg { height: 100%; }
+        .hbar-val { flex: 0 0 76px; text-align: left; font-weight: 700; color: var(--text); white-space: nowrap; font-size: 10.5px; }
+        .hbar-pct { color: var(--text-muted); font-weight: 600; font-size: 9.5px; }
+
+        /* Vertical Stacked Monthly Bars */
+        .vbar-chart { display: flex; align-items: flex-end; justify-content: space-around; gap: 8px; height: 148px; padding: 6px 4px 2px; border-bottom: 1.5px solid var(--border); }
+        .vbar-col { flex: 1; max-width: 56px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+        .vbar-total { font-size: 10px; font-weight: 700; color: var(--text); margin-bottom: 3px; white-space: nowrap; }
+        .vbar-stack { width: 100%; max-width: 38px; border-radius: 5px 5px 0 0; overflow: hidden; display: flex; flex-direction: column-reverse; background: var(--surface-muted); min-height: 4px; }
+        .vbar-stack.is-current { outline: 1.5px dashed #059669; outline-offset: 2px; }
+        .vbar-seg { width: 100%; }
+        .vbar-labels { display: flex; justify-content: space-around; gap: 8px; padding: 5px 4px 0; }
+        .vbar-lbl { flex: 1; max-width: 56px; text-align: center; font-size: 10px; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
+        .vbar-lbl.is-current { color: #059669; font-weight: 700; }
+
+        /* Color Legend Strip */
+        .color-legend {
+            margin-top: 10px;
+            background: var(--surface);
+            border: 1px solid var(--border-soft);
+            border-radius: 12px;
+            padding: 8px 12px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px 14px;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-soft);
+            box-shadow: var(--shadow-sm);
+        }
+        .legend-title { font-weight: 700; color: var(--text); font-size: 11px; }
+        .legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+        .legend-swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex-shrink: 0; }
+        .legend-sep { color: var(--border); }
+
+        /* Print-only Dashboard Mirror inside #printable-report */
+        .print-only { display: none; }
 
         /* Tables */
         .data-table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: center; }
@@ -695,6 +765,12 @@
                 --amber-text: #92400e;
             }
             .no-print, .mobile-bottom-nav, .desktop-nav, .app-header { display: none !important; }
+            .print-only { display: block !important; }
+            .print-only.export-disabled { display: none !important; }
+            .print-dash .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 8px !important; }
+            .print-dash .charts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+            .print-dash .card, .print-dash .chart-card, .print-dash .color-legend { box-shadow: none !important; border-color: #cbd5e1 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            .print-dash * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
             #main-app, #report-tab, .container-main { display: block !important; max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
             .report-desktop-table { display: block !important; }
             .report-mobile-cards { display: none !important; }
@@ -1060,45 +1136,68 @@
             <!-- تبويب التقارير -->
             <section id="report-tab" class="hidden" style="display:none;">
 
-                <!-- لوحة المؤشرات السريعة + رسوم SVG خفيفة -->
+                <!-- لوحة المؤشرات السريعة + رسوم مرمّزة بالألوان ودليل واضح -->
                 <div class="mb-4 no-print">
                     <div class="flex justify-between items-center mb-2 px-2">
-                        <span id="dashboardMonthLabel" class="text-xs font-bold text-soft">ملخص الأداء الشهري</span>
+                        <span id="dashboardMonthLabel" class="text-xs font-bold text-soft">ملخص الأداء والمؤشرات</span>
                         <button type="button" onclick="toggleDashboardPanel()" id="toggleDashboardBtn" class="link-btn">إخفاء المؤشرات</button>
                     </div>
                     <div id="dashboardWrapper">
                         <div class="kpi-grid">
-                            <div class="card card-sm">
-                                <div class="text-xs-11 text-muted font-semibold mb-1">شحنات الشهر</div>
+                            <div class="card card-sm kpi-card kpi-accent-slate">
+                                <div class="flex justify-between items-center gap-1 mb-1">
+                                    <span class="text-xs-11 text-muted font-semibold">عدد الحركات</span>
+                                    <span id="kpiScopeTxns" class="kpi-scope">-</span>
+                                </div>
                                 <div id="kpiMonthTxns" class="text-lg font-bold">0</div>
                                 <div id="kpiMonthDiff" class="text-xs-10 text-muted mt-1">-</div>
                             </div>
-                            <div class="card card-sm">
-                                <div class="text-xs-11 text-muted font-semibold mb-1">السولار والبنزين (الشهر)</div>
+                            <div class="card card-sm kpi-card kpi-accent-liquid">
+                                <div class="flex justify-between items-center gap-1 mb-1">
+                                    <span class="text-xs-11 text-muted font-semibold">السولار والبنزين</span>
+                                    <span id="kpiScopeLiquid" class="kpi-scope">-</span>
+                                </div>
                                 <div id="kpiMonthLiquid" class="text-base font-bold text-primary truncate">0 لتر</div>
                                 <div id="kpiMonthLiquidTrucks" class="text-xs-10 text-muted mt-1">0 شاحنة</div>
+                                <div id="kpiLiquidSplit" class="kpi-split"></div>
                             </div>
-                            <div class="card card-sm">
-                                <div class="text-xs-11 text-muted font-semibold mb-1">الغاز (الشهر)</div>
+                            <div class="card card-sm kpi-card kpi-accent-gas">
+                                <div class="flex justify-between items-center gap-1 mb-1">
+                                    <span class="text-xs-11 text-muted font-semibold">الغاز</span>
+                                    <span id="kpiScopeGas" class="kpi-scope">-</span>
+                                </div>
                                 <div id="kpiMonthGas" class="text-base font-bold text-emerald truncate">0 طن</div>
                                 <div id="kpiMonthGasTrucks" class="text-xs-10 text-muted mt-1">0 شاحنة</div>
                             </div>
-                            <div class="card card-sm">
-                                <div class="text-xs-11 text-muted font-semibold mb-1">أعلى جهة (ضمن الفلتر)</div>
+                            <div class="card card-sm kpi-card kpi-accent-top">
+                                <div class="flex justify-between items-center gap-1 mb-1">
+                                    <span class="text-xs-11 text-muted font-semibold">أعلى جهة استلاماً</span>
+                                    <span class="kpi-scope">ضمن الفلتر</span>
+                                </div>
                                 <div id="kpiTopBenf" class="text-sm font-bold truncate">-</div>
                                 <div id="kpiDailyAvg" class="text-xs-10 text-muted mt-1">متوسط يومي: -</div>
                             </div>
                         </div>
+
                         <div class="charts-grid" id="dashboardCharts">
                             <div class="chart-card">
-                                <div class="chart-title">توزيع الشاحنات حسب الجهة (ضمن الفلتر)</div>
-                                <div id="svgChartBenf"></div>
+                                <div class="chart-title">
+                                    <span>توزيع الشاحنات حسب الجهة</span>
+                                    <span class="chart-sub">ضمن الفلتر • ملوّن حسب الصنف</span>
+                                </div>
+                                <div id="chartBenfBars"></div>
                             </div>
                             <div class="chart-card">
-                                <div class="chart-title">نشاط الشحنات الشهري (آخر <span class="en-num">6</span> أشهر)</div>
-                                <div id="svgChartMonthly"></div>
+                                <div class="chart-title">
+                                    <span>نشاط الشحنات الشهري (آخر <span class="en-num">6</span> أشهر)</span>
+                                    <span class="chart-sub">عدد الشاحنات • ملوّن حسب الصنف</span>
+                                </div>
+                                <div id="chartMonthlyBars"></div>
                             </div>
                         </div>
+
+                        <!-- دليل الألوان الموحّد لتوضيح دلالة كل لون -->
+                        <div id="dashboardColorLegend" class="color-legend"></div>
                     </div>
                 </div>
 
@@ -1164,6 +1263,10 @@
                                 <span>عمود الملاحظات</span>
                             </label>
                             <label class="flex items-center gap-1.5 font-semibold text-soft" style="cursor:pointer;">
+                                <input type="checkbox" id="optIncludeDashboard" checked onchange="saveUiPrefs(); renderCurrentReportView();" class="cb-accent">
+                                <span>تضمين المؤشرات بعد الجدول</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 font-semibold text-soft" style="cursor:pointer;">
                                 <input type="checkbox" id="optShowComparison" onchange="saveUiPrefs(); renderCurrentReportView();" class="cb-accent">
                                 <span>مقارنة بفترة سابقة</span>
                             </label>
@@ -1171,8 +1274,8 @@
                         <label class="flex items-center gap-1.5 font-semibold text-soft">
                             <span>جودة PDF:</span>
                             <select id="pdfQualitySelect" onchange="saveUiPrefs()" class="select-ctrl select-ctrl-sm" style="width:auto; padding:5px 8px;">
-                                <option value="lite">خفيف وسريع</option>
-                                <option value="balanced" selected>متوازن</option>
+                                <option value="lite">خفيف جداً (أصغر حجم)</option>
+                                <option value="balanced" selected>متوازن (سريع وواضح)</option>
                                 <option value="high">دقة عالية</option>
                             </select>
                         </label>
@@ -1298,6 +1401,9 @@
                             </table>
                         </div>
                     </div>
+
+                    <!-- نسخة الطباعة فقط للملخص والرسومات ودليل الألوان (بعد الجداول وقبل التذييل) -->
+                    <div id="printDashboardMirror" class="print-only print-dash mb-4 avoid-break" style="margin-top:16px; border-top:1px dashed #cbd5e1; padding-top:12px;"></div>
 
                     <div class="border-top-soft mt-6 text-xs text-muted avoid-break">
                         <div class="flex flex-wrap justify-between items-center gap-2 font-bold">
@@ -1704,6 +1810,7 @@
                 const prefs = {
                     showBenfSummary: Boolean(document.getElementById('optShowBenfSummary')?.checked),
                     showNotesCol: Boolean(document.getElementById('optShowNotesCol')?.checked),
+                    includeDashboard: Boolean(document.getElementById('optIncludeDashboard')?.checked),
                     showComparison: Boolean(document.getElementById('optShowComparison')?.checked),
                     pageSize: document.getElementById('pageSizeSelect')?.value || '50',
                     pdfQuality: document.getElementById('pdfQualitySelect')?.value || 'balanced',
@@ -1724,6 +1831,8 @@
                     if (b && typeof p.showBenfSummary === 'boolean') b.checked = p.showBenfSummary;
                     const n = document.getElementById('optShowNotesCol');
                     if (n && typeof p.showNotesCol === 'boolean') n.checked = p.showNotesCol;
+                    const incD = document.getElementById('optIncludeDashboard');
+                    if (incD && typeof p.includeDashboard === 'boolean') incD.checked = p.includeDashboard;
                     const c = document.getElementById('optShowComparison');
                     if (c && typeof p.showComparison === 'boolean') c.checked = p.showComparison;
                     const ps = document.getElementById('pageSizeSelect');
@@ -1746,9 +1855,9 @@
         function getPdfQualityConfig() {
             const sel = document.getElementById('pdfQualitySelect');
             const mode = (sel && sel.value) ? sel.value : (localStorage.getItem('fuelPdfQuality') || 'balanced');
-            if (mode === 'lite') return { scale: 1.25, jpegQuality: 0.68, label: 'خفيف' };
-            if (mode === 'high') return { scale: 2.0, jpegQuality: 0.90, label: 'دقة عالية' };
-            return { scale: 1.5, jpegQuality: 0.78, label: 'متوازن' };
+            if (mode === 'lite') return { scale: 1.25, jpegQuality: 0.62, label: 'خفيف جداً' };
+            if (mode === 'high') return { scale: 2.0, jpegQuality: 0.84, label: 'دقة عالية' };
+            return { scale: 1.55, jpegQuality: 0.72, label: 'متوازن' };
         }
 
         // --- تسجيل خروج تلقائي عند الخمول (اختياري) ---
@@ -1913,26 +2022,19 @@
             }
         }
 
+        // محرك PDF الجديد يرسم مباشرةً على Canvas 2D — سريع جداً وخفيف بدون مكتبات تصوير DOM
         async function ensurePdfLibs() {
-            if (window.html2canvas && window.jspdf) return;
+            if (window.jspdf) return;
             const titleEl = document.getElementById('pdfOverlayTitle');
             const progressEl = document.getElementById('pdfProgressText');
-            if (titleEl) titleEl.textContent = 'جاري تحميل محرك PDF...';
+            if (titleEl) titleEl.textContent = 'جاري تحميل محرك PDF الخفيف...';
             if (progressEl) progressEl.textContent = 'يُحمَّل ويُحفَظ على الجهاز مرة واحدة فقط';
-            await Promise.all([
-                loadScriptOnce(
-                    'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
-                    () => typeof window.html2canvas === 'function',
-                    2,
-                    (msg) => { if (progressEl) progressEl.textContent = msg; }
-                ),
-                loadScriptOnce(
-                    'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
-                    () => typeof window.jspdf !== 'undefined',
-                    2,
-                    (msg) => { if (progressEl) progressEl.textContent = msg; }
-                )
-            ]);
+            await loadScriptOnce(
+                'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+                () => typeof window.jspdf !== 'undefined',
+                2,
+                (msg) => { if (progressEl) progressEl.textContent = msg; }
+            );
         }
 
         function showToast(message, type = 'success') {
@@ -3913,114 +4015,303 @@
             btn.textContent = hidden ? 'إظهار المؤشرات' : 'إخفاء المؤشرات';
         }
 
-        function renderInlineSvgCharts(filteredData, allActive) {
-            const benfBox = document.getElementById('svgChartBenf');
-            if (benfBox) {
-                const counts = {};
-                filteredData.forEach(r => {
-                    const b = r.beneficiary || 'غير محدد';
-                    counts[b] = (counts[b] || 0) + (parseInt(r.trucks, 10) || 1);
-                });
-                const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 6);
-                if (entries.length === 0) {
-                    benfBox.innerHTML = `<div class="text-xs text-muted text-center p-3">لا توجد بيانات للرسم</div>`;
+        // --- نظام الألوان الموحّد ذو الدلالة الواضحة لكل صنف وقود ---
+        const FUEL_COLORS = {
+            diesel: { key: 'diesel', label: 'سولار مؤسسات', short: 'سولار', color: '#2563eb', hex: '2563EB', dotCls: 'dot-diesel' },
+            petrol: { key: 'petrol', label: 'بنزين مؤسسات', short: 'بنزين', color: '#ea580c', hex: 'EA580C', dotCls: 'dot-petrol' },
+            gas:    { key: 'gas',    label: 'الغاز',        short: 'الغاز', color: '#059669', hex: '059669', dotCls: 'dot-gas' },
+            other:  { key: 'other',  label: 'أصناف أخرى',   short: 'أخرى',  color: '#64748b', hex: '64748B', dotCls: 'dot-other' }
+        };
+
+        function getFuelCategory(typeStr) {
+            const s = String(typeStr || '');
+            if (isGasType(s)) return 'gas';
+            if (s.includes('بنزين') || s.includes('بترول')) return 'petrol';
+            if (s.includes('سولار') || s.includes('ديزل') || s.includes('مازوت')) return 'diesel';
+            return 'other';
+        }
+
+        function computeDashboardMetrics(filteredData, forceFilteredScope = false) {
+            const allActive = getFuelData().filter(item => item && !item.isDeleted);
+            const startVal = toEnglishDigits(document.getElementById('startDate')?.value || '');
+            const endVal = toEnglishDigits(document.getElementById('endDate')?.value || '');
+            const hasDateFilter = Boolean(startVal || endVal);
+            const useFilteredScope = forceFilteredScope || hasDateFilter;
+
+            let mainData = [];
+            let scopeLabel = '';
+            let compPrevCount = null;
+            let compLabel = '';
+
+            const todayYM = getTodayString().slice(0, 7);
+            const allMonths = [...new Set(allActive.map(r => toEnglishDigits(String(r.date || '')).slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)))].sort();
+            const latestYM = allMonths.includes(todayYM) ? todayYM : (allMonths[allMonths.length - 1] || todayYM);
+
+            if (useFilteredScope) {
+                mainData = filteredData;
+                if (startVal && endVal) scopeLabel = `${startVal} ← ${endVal}`;
+                else if (startVal) scopeLabel = `من ${startVal}`;
+                else if (endVal) scopeLabel = `حتى ${endVal}`;
+                else scopeLabel = 'ضمن الفلتر';
+
+                if (startVal && endVal) {
+                    const span = daysBetweenInclusive(startVal, endVal);
+                    const pEnd = shiftDateStr(startVal, -1);
+                    const pStart = shiftDateStr(startVal, -span);
+                    const selectedTypes = getSelectedFuelTypes();
+                    const selectedBenfs = getSelectedBeneficiaries();
+                    compPrevCount = allActive.filter(r => {
+                        const d = toEnglishDigits(r.date || '');
+                        if (d < pStart || d > pEnd) return false;
+                        if (selectedTypes !== null && !selectedTypes.includes(r.type)) return false;
+                        if (selectedBenfs !== null && !selectedBenfs.includes(r.beneficiary)) return false;
+                        return true;
+                    }).length;
+                    compLabel = `عن الفترة السابقة (${formatNumber(compPrevCount)})`;
+                }
+            } else {
+                const [y, m] = latestYM.split('-').map(Number);
+                const prevDate = new Date(y, m - 2, 1);
+                const prevYM = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+                mainData = allActive.filter(r => toEnglishDigits(String(r.date || '')).startsWith(latestYM));
+                const prevMonthData = allActive.filter(r => toEnglishDigits(String(r.date || '')).startsWith(prevYM));
+                scopeLabel = `شهر ${latestYM}`;
+                if (prevMonthData.length > 0) {
+                    compPrevCount = prevMonthData.length;
+                    compLabel = `عن شهر ${prevYM} (${formatNumber(compPrevCount)})`;
                 } else {
-                    const maxV = Math.max(...entries.map(e => e[1]), 1);
-                    const rowH = 24;
-                    const svgH = entries.length * rowH + 8;
-                    const colors = ['#2563eb', '#059669', '#d97706', '#4f46e5', '#0d9488', '#64748b'];
-                    const bars = entries.map(([name, val], idx) => {
-                        const y = idx * rowH + 4;
-                        const barW = Math.max(4, Math.round((val / maxV) * 140));
-                        const shortName = name.length > 14 ? name.slice(0, 14) + '…' : name;
-                        return `
-                            <text x="294" y="${y + 13}" text-anchor="end" font-size="10.5" fill="var(--text-soft)" font-weight="600">${escapeHtml(shortName)}</text>
-                            <rect x="44" y="${y + 3}" width="144" height="12" rx="4" fill="var(--surface-muted)" opacity="0.55"></rect>
-                            <rect x="${188 - barW}" y="${y + 3}" width="${barW}" height="12" rx="4" fill="${colors[idx % colors.length]}"></rect>
-                            <text x="38" y="${y + 13}" text-anchor="end" font-size="10" fill="var(--text)" font-weight="700">${formatNumber(val)}</text>
-                        `;
-                    }).join('');
-                    benfBox.innerHTML = `<svg viewBox="0 0 300 ${svgH}" width="100%" style="display:block;" aria-label="توزيع الشاحنات حسب الجهة">${bars}</svg>`;
+                    compLabel = 'لا بيانات للشهر السابق';
                 }
             }
 
-            const monBox = document.getElementById('svgChartMonthly');
-            if (monBox) {
-                const byMonth = {};
-                allActive.forEach(r => {
-                    const ym = toEnglishDigits(String(r.date || '')).slice(0, 7);
-                    if (/^\d{4}-\d{2}$/.test(ym)) {
-                        byMonth[ym] = (byMonth[ym] || 0) + (parseInt(r.trucks, 10) || 1);
-                    }
-                });
-                const months = Object.keys(byMonth).sort().slice(-6);
-                if (months.length === 0) {
-                    monBox.innerHTML = `<div class="text-xs text-muted text-center p-3">لا توجد بيانات شهرية</div>`;
-                } else {
-                    const maxV = Math.max(...months.map(m => byMonth[m]), 1);
-                    const slotW = 280 / Math.max(months.length, 1);
-                    const bars = months.map((m, i) => {
-                        const val = byMonth[m];
-                        const barH = Math.max(6, Math.round((val / maxV) * 82));
-                        const x = 10 + i * slotW + slotW * 0.22;
-                        const w = Math.max(12, slotW * 0.56);
-                        const y = 102 - barH;
-                        const lbl = m.slice(2);
-                        return `
-                            <rect x="${x.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="${barH}" rx="4" fill="${i === months.length - 1 ? '#059669' : '#3b82f6'}"></rect>
-                            <text x="${(x + w / 2).toFixed(1)}" y="${y - 4}" text-anchor="middle" font-size="9.5" fill="var(--text)" font-weight="700">${formatNumber(val)}</text>
-                            <text x="${(x + w / 2).toFixed(1)}" y="118" text-anchor="middle" font-size="9" fill="var(--text-muted)">${lbl}</text>
-                        `;
-                    }).join('');
-                    monBox.innerHTML = `<svg viewBox="0 0 300 126" width="100%" style="display:block;" aria-label="نشاط الشحنات الشهري">${bars}</svg>`;
-                }
+            let dieselQty = 0, dieselTrucks = 0, petrolQty = 0, petrolTrucks = 0, gasQty = 0, gasTrucks = 0, otherQty = 0, otherTrucks = 0;
+            mainData.forEach(r => {
+                const q = Number(r.quantity) || 0;
+                const t = parseInt(r.trucks, 10) || 1;
+                const cat = getFuelCategory(r.type);
+                if (cat === 'gas') { gasQty += q; gasTrucks += t; }
+                else if (cat === 'petrol') { petrolQty += q; petrolTrucks += t; }
+                else if (cat === 'diesel') { dieselQty += q; dieselTrucks += t; }
+                else { otherQty += q; otherTrucks += t; }
+            });
+
+            const benfMap = {};
+            let totalFilteredTrucks = 0;
+            const uniqueDates = new Set();
+            let hasOtherFuel = otherTrucks > 0;
+
+            filteredData.forEach(r => {
+                const b = r.beneficiary || 'غير محدد';
+                const t = parseInt(r.trucks, 10) || 1;
+                const cat = getFuelCategory(r.type);
+                if (cat === 'other') hasOtherFuel = true;
+                if (!benfMap[b]) benfMap[b] = { name: b, total: 0, diesel: 0, petrol: 0, gas: 0, other: 0 };
+                benfMap[b][cat] += t;
+                benfMap[b].total += t;
+                totalFilteredTrucks += t;
+                if (r.date) uniqueDates.add(toEnglishDigits(r.date));
+            });
+            const benfBars = Object.values(benfMap)
+                .sort((a, b) => b.total - a.total)
+                .slice(0, 6)
+                .map(b => ({ ...b, pct: totalFilteredTrucks > 0 ? (b.total / totalFilteredTrucks) * 100 : 0 }));
+
+            const monthlySource = useFilteredScope ? filteredData : allActive;
+            const monthMap = {};
+            monthlySource.forEach(r => {
+                const ym = toEnglishDigits(String(r.date || '')).slice(0, 7);
+                if (!/^\d{4}-\d{2}$/.test(ym)) return;
+                const t = parseInt(r.trucks, 10) || 1;
+                const cat = getFuelCategory(r.type);
+                if (cat === 'other') hasOtherFuel = true;
+                if (!monthMap[ym]) monthMap[ym] = { ym, total: 0, diesel: 0, petrol: 0, gas: 0, other: 0, isCurrent: ym === todayYM || ym === latestYM };
+                monthMap[ym][cat] += t;
+                monthMap[ym].total += t;
+            });
+            const monthlyBars = Object.keys(monthMap).sort().slice(-6).map(k => monthMap[k]);
+
+            const topBenf = benfBars[0] || null;
+            const dailyAvg = uniqueDates.size > 0 ? (filteredData.length / uniqueDates.size).toFixed(1) : '0';
+
+            return {
+                scopeLabel,
+                useFilteredScope,
+                latestYM,
+                mainTxnsCount: mainData.length,
+                compPrevCount,
+                compLabel,
+                diffCount: compPrevCount !== null ? (mainData.length - compPrevCount) : null,
+                liquidQty: dieselQty + petrolQty,
+                liquidTrucks: dieselTrucks + petrolTrucks,
+                dieselQty, dieselTrucks,
+                petrolQty, petrolTrucks,
+                gasQty, gasTrucks,
+                otherQty, otherTrucks,
+                totalFilteredTrucks,
+                topBenf,
+                dailyAvg,
+                daysCount: uniqueDates.size,
+                benfBars,
+                monthlyBars,
+                hasOtherFuel
+            };
+        }
+
+        function buildColorLegendHtml(hasOtherFuel) {
+            const otherHtml = hasOtherFuel
+                ? `<span class="legend-item"><span class="legend-swatch" style="background:#64748b;"></span>أصناف أخرى (رمادي)</span>`
+                : '';
+            return `
+                <span class="legend-title">دليل الألوان:</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:#2563eb;"></span>سولار مؤسسات (أزرق)</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:#ea580c;"></span>بنزين مؤسسات (برتقالي)</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:#059669;"></span>الغاز (أخضر)</span>
+                ${otherHtml}
+                <span class="legend-sep">|</span>
+                <span class="legend-item"><span style="color:#059669; font-weight:700;">▲</span> زيادة</span>
+                <span class="legend-item"><span style="color:#dc2626; font-weight:700;">▼</span> انخفاض</span>
+                <span class="legend-item"><span style="color:#059669; font-weight:700;">*</span> الشهر الجاري (قيد التسجيل)</span>
+            `;
+        }
+
+        function buildBenfBarsHtml(benfBars) {
+            if (!benfBars || benfBars.length === 0) {
+                return `<div class="text-xs text-muted text-center p-3">لا توجد بيانات للرسم</div>`;
             }
+            const maxVal = Math.max(...benfBars.map(b => b.total), 1);
+            return `<div class="hbar-list">${benfBars.map(b => {
+                const trackPct = Math.max(4, (b.total / maxVal) * 100);
+                const segs = ['diesel', 'petrol', 'gas', 'other'].filter(k => b[k] > 0).map(k => {
+                    const segPct = (b[k] / b.total) * 100;
+                    const info = FUEL_COLORS[k];
+                    return `<div class="hbar-seg" style="width:${segPct.toFixed(1)}%; background:${info.color};" title="${info.label}: ${formatNumber(b[k])} شاحنة"></div>`;
+                }).join('');
+                const tipText = ['diesel', 'petrol', 'gas', 'other'].filter(k => b[k] > 0).map(k => `${FUEL_COLORS[k].short}: ${formatNumber(b[k])}`).join(' | ');
+                return `
+                    <div class="hbar-row" title="${escapeHtml(b.name)} — ${tipText}">
+                        <span class="hbar-name">${escapeEnHtml(b.name)}</span>
+                        <div class="hbar-track">
+                            <div class="hbar-seg-wrap" style="width:${trackPct.toFixed(1)}%;">${segs}</div>
+                        </div>
+                        <span class="hbar-val"><span class="en-num">${formatNumber(b.total)}</span> <span class="hbar-pct en-num">(${toEnglishDigits(b.pct.toFixed(0))}%)</span></span>
+                    </div>
+                `;
+            }).join('')}</div>`;
+        }
+
+        function buildMonthlyBarsHtml(monthlyBars) {
+            if (!monthlyBars || monthlyBars.length === 0) {
+                return `<div class="text-xs text-muted text-center p-3">لا توجد بيانات شهرية</div>`;
+            }
+            const maxVal = Math.max(...monthlyBars.map(m => m.total), 1);
+            const colsHtml = monthlyBars.map(m => {
+                const heightPct = Math.max(6, Math.round((m.total / maxVal) * 82));
+                const segs = ['diesel', 'petrol', 'gas', 'other'].filter(k => m[k] > 0).map(k => {
+                    const segPct = (m[k] / m.total) * 100;
+                    const info = FUEL_COLORS[k];
+                    return `<div class="vbar-seg" style="height:${segPct.toFixed(1)}%; background:${info.color};" title="${info.label}: ${formatNumber(m[k])} شاحنة"></div>`;
+                }).join('');
+                return `
+                    <div class="vbar-col">
+                        <span class="vbar-total en-num">${formatNumber(m.total)}</span>
+                        <div class="vbar-stack ${m.isCurrent ? 'is-current' : ''}" style="height:${heightPct}%;">${segs}</div>
+                    </div>
+                `;
+            }).join('');
+            const labelsHtml = monthlyBars.map(m => {
+                const lbl = m.ym.slice(2) + (m.isCurrent ? '*' : '');
+                return `<span class="vbar-lbl en-num ${m.isCurrent ? 'is-current' : ''}">${lbl}</span>`;
+            }).join('');
+            return `<div class="vbar-chart">${colsHtml}</div><div class="vbar-labels">${labelsHtml}</div>`;
+        }
+
+        function buildTrendBadgeHtml(diffCount, compLabel) {
+            if (diffCount === null) return `<span>${escapeEnHtml(compLabel)}</span>`;
+            if (diffCount > 0) return `<span class="trend-pill trend-up">▲ +${formatNumber(diffCount)}</span> <span>${escapeEnHtml(compLabel)}</span>`;
+            if (diffCount < 0) return `<span class="trend-pill trend-down">▼ ${formatNumber(diffCount)}</span> <span>${escapeEnHtml(compLabel)}</span>`;
+            return `<span class="trend-pill trend-flat">● 0</span> <span>${escapeEnHtml(compLabel)}</span>`;
         }
 
         function updateDashboardKPIs(filteredData) {
-            const allActive = getFuelData().filter(item => item && !item.isDeleted);
-            const todayYM = getTodayString().slice(0, 7);
-            const months = [...new Set(allActive.map(r => toEnglishDigits(String(r.date || '')).slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)))].sort();
-            const targetYM = months.includes(todayYM) ? todayYM : (months[months.length - 1] || todayYM);
-            const [y, m] = targetYM.split('-').map(Number);
-            const prevDate = new Date(y, m - 2, 1);
-            const prevYM = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+            const metrics = computeDashboardMetrics(filteredData, false);
+            const includeDash = document.getElementById('optIncludeDashboard')?.checked !== false;
 
-            const curMonthData = allActive.filter(r => toEnglishDigits(String(r.date || '')).startsWith(targetYM));
-            const prevMonthData = allActive.filter(r => toEnglishDigits(String(r.date || '')).startsWith(prevYM));
+            document.getElementById('dashboardMonthLabel').textContent = metrics.useFilteredScope
+                ? `ملخص الفترة المفلترة (${metrics.scopeLabel})`
+                : `ملخص ${metrics.scopeLabel} (مقارنة بالشهر السابق)`;
 
-            let liquidQty = 0, liquidTrucks = 0, gasQty = 0, gasTrucks = 0;
-            curMonthData.forEach(r => {
-                const q = Number(r.quantity) || 0;
-                const t = parseInt(r.trucks, 10) || 1;
-                if (isGasType(r.type)) { gasQty += q; gasTrucks += t; }
-                else { liquidQty += q; liquidTrucks += t; }
-            });
+            document.getElementById('kpiScopeTxns').textContent = metrics.scopeLabel;
+            document.getElementById('kpiScopeLiquid').textContent = metrics.scopeLabel;
+            document.getElementById('kpiScopeGas').textContent = metrics.scopeLabel;
 
-            document.getElementById('dashboardMonthLabel').textContent = `ملخص شهر ${targetYM} (مقارنة بـ ${prevYM})`;
-            document.getElementById('kpiMonthTxns').textContent = `${formatNumber(curMonthData.length)} حركة`;
-            const diff = curMonthData.length - prevMonthData.length;
-            document.getElementById('kpiMonthDiff').textContent = prevMonthData.length > 0
-                ? `${diff >= 0 ? '+' : ''}${formatNumber(diff)} عن السابق (${formatNumber(prevMonthData.length)})`
-                : 'لا بيانات للشهر السابق';
-            document.getElementById('kpiMonthLiquid').textContent = `${formatNumber(liquidQty)} لتر`;
-            document.getElementById('kpiMonthLiquidTrucks').textContent = `${formatNumber(liquidTrucks)} شاحنة`;
-            document.getElementById('kpiMonthGas').textContent = `${formatNumber(gasQty)} طن`;
-            document.getElementById('kpiMonthGasTrucks').textContent = `${formatNumber(gasTrucks)} شاحنة`;
+            document.getElementById('kpiMonthTxns').textContent = `${formatNumber(metrics.mainTxnsCount)} حركة`;
+            document.getElementById('kpiMonthDiff').innerHTML = buildTrendBadgeHtml(metrics.diffCount, metrics.compLabel);
 
-            const benfCounts = {};
-            const uniqueDates = new Set();
-            filteredData.forEach(r => {
-                const b = r.beneficiary || 'غير محدد';
-                benfCounts[b] = (benfCounts[b] || 0) + (parseInt(r.trucks, 10) || 1);
-                if (r.date) uniqueDates.add(toEnglishDigits(r.date));
-            });
-            const topEntry = Object.entries(benfCounts).sort((a, b) => b[1] - a[1])[0];
-            document.getElementById('kpiTopBenf').textContent = topEntry ? `${topEntry[0]} (${formatNumber(topEntry[1])} شاحنة)` : '-';
-            const dailyAvg = uniqueDates.size > 0 ? (filteredData.length / uniqueDates.size).toFixed(1) : '0';
-            document.getElementById('kpiDailyAvg').textContent = `متوسط يومي: ${toEnglishDigits(dailyAvg)} (${formatNumber(uniqueDates.size)} يوم)`;
+            document.getElementById('kpiMonthLiquid').textContent = `${formatNumber(metrics.liquidQty)} لتر`;
+            document.getElementById('kpiMonthLiquidTrucks').textContent = `${formatNumber(metrics.liquidTrucks)} شاحنة`;
+            document.getElementById('kpiLiquidSplit').innerHTML =
+                `<span class="legend-item" style="color:#2563eb;"><span class="fuel-dot dot-diesel"></span>سولار: <span class="en-num">${formatNumber(metrics.dieselQty)}</span></span>` +
+                `<span class="legend-item" style="color:#ea580c;"><span class="fuel-dot dot-petrol"></span>بنزين: <span class="en-num">${formatNumber(metrics.petrolQty)}</span></span>`;
 
-            renderInlineSvgCharts(filteredData, allActive);
+            document.getElementById('kpiMonthGas').textContent = `${formatNumber(metrics.gasQty)} طن`;
+            document.getElementById('kpiMonthGasTrucks').textContent = `${formatNumber(metrics.gasTrucks)} شاحنة`;
+
+            document.getElementById('kpiTopBenf').textContent = metrics.topBenf
+                ? `${metrics.topBenf.name} (${formatNumber(metrics.topBenf.total)} • ${toEnglishDigits(metrics.topBenf.pct.toFixed(0))}%)`
+                : '-';
+            document.getElementById('kpiDailyAvg').textContent = `متوسط يومي: ${toEnglishDigits(metrics.dailyAvg)} (${formatNumber(metrics.daysCount)} يوم)`;
+
+            document.getElementById('chartBenfBars').innerHTML = buildBenfBarsHtml(metrics.benfBars);
+            document.getElementById('chartMonthlyBars').innerHTML = buildMonthlyBarsHtml(metrics.monthlyBars);
+            document.getElementById('dashboardColorLegend').innerHTML = buildColorLegendHtml(metrics.hasOtherFuel);
+
+            // تحديث نسخة الطباعة فقط داخل التقرير الرسمي لتظهر عند الطباعة / PDF الفوري
+            const mirror = document.getElementById('printDashboardMirror');
+            if (mirror) {
+                if (includeDash) {
+                    const pm = computeDashboardMetrics(filteredData, true);
+                    mirror.classList.remove('export-disabled');
+                    mirror.innerHTML = `
+                        <h3 class="text-sm font-bold text-primary-dark mb-2">ملخص المؤشرات والرسومات البيانية</h3>
+                        <div class="kpi-grid mb-2">
+                            <div class="card card-sm kpi-card kpi-accent-slate">
+                                <div class="text-xs-10 text-muted font-bold">إجمالي الحركات</div>
+                                <div class="text-base font-bold"><span class="en-num">${formatNumber(pm.mainTxnsCount)}</span> حركة</div>
+                                <div class="text-xs-10 text-muted">${buildTrendBadgeHtml(pm.diffCount, pm.compLabel)}</div>
+                            </div>
+                            <div class="card card-sm kpi-card kpi-accent-liquid">
+                                <div class="text-xs-10 text-muted font-bold">السولار والبنزين</div>
+                                <div class="text-sm font-bold text-primary"><span class="en-num">${formatNumber(pm.liquidQty)}</span> لتر</div>
+                                <div class="text-xs-10 text-muted"><span class="en-num">${formatNumber(pm.liquidTrucks)}</span> شاحنة • <span style="color:#2563eb;">سولار ${formatNumber(pm.dieselQty)}</span> | <span style="color:#ea580c;">بنزين ${formatNumber(pm.petrolQty)}</span></div>
+                            </div>
+                            <div class="card card-sm kpi-card kpi-accent-gas">
+                                <div class="text-xs-10 text-muted font-bold">الغاز</div>
+                                <div class="text-sm font-bold text-emerald"><span class="en-num">${formatNumber(pm.gasQty)}</span> طن</div>
+                                <div class="text-xs-10 text-muted"><span class="en-num">${formatNumber(pm.gasTrucks)}</span> شاحنة</div>
+                            </div>
+                            <div class="card card-sm kpi-card kpi-accent-top">
+                                <div class="text-xs-10 text-muted font-bold">أعلى جهة استلاماً</div>
+                                <div class="text-xs font-bold">${pm.topBenf ? `${escapeEnHtml(pm.topBenf.name)} (${formatNumber(pm.topBenf.total)})` : '-'}</div>
+                                <div class="text-xs-10 text-muted">متوسط يومي: <span class="en-num">${toEnglishDigits(pm.dailyAvg)}</span> (<span class="en-num">${formatNumber(pm.daysCount)}</span> يوم)</div>
+                            </div>
+                        </div>
+                        <div class="charts-grid">
+                            <div class="chart-card">
+                                <div class="chart-title"><span>توزيع الشاحنات حسب الجهة</span><span class="chart-sub">ملوّن حسب الصنف</span></div>
+                                ${buildBenfBarsHtml(pm.benfBars)}
+                            </div>
+                            <div class="chart-card">
+                                <div class="chart-title"><span>نشاط الشحنات الشهري</span><span class="chart-sub">عدد الشاحنات</span></div>
+                                ${buildMonthlyBarsHtml(pm.monthlyBars)}
+                            </div>
+                        </div>
+                        <div class="color-legend">${buildColorLegendHtml(pm.hasOtherFuel)}</div>
+                    `;
+                } else {
+                    mirror.classList.add('export-disabled');
+                    mirror.innerHTML = '';
+                }
+            }
         }
 
         // --- الفلترة والترتيب التنازلي (الأحدث أولاً) + مقارنة الفترة السابقة ---
@@ -4764,6 +5055,113 @@
             ws['!rows'] = wsData.map((_, idx) => ({ hpt: idx === 0 ? 28 : ((idx === 4 || idx === benfHeaderRowIndex || idx === summaryHeaderRowIndex || idx === cmpHeaderRowIndex) ? 24 : 20) }));
 
             XLSX.utils.book_append_sheet(wb, ws, "التقرير");
+
+            // ورقة ثانية: الملخص والمؤشرات ودليل الألوان
+            const includeDashExcel = document.getElementById('optIncludeDashboard')?.checked !== false;
+            if (includeDashExcel) {
+                const dm = computeDashboardMetrics(activeData, true);
+                const dRows = [
+                    ["ملخص المؤشرات ولوحة التحليل", "", "", "", "", ""],
+                    [filterSummary ? `${periodText}  |  ${filterSummary}` : periodText, "", "", "", "", ""],
+                    ["", "", "", "", "", ""],
+                    ["المؤشر", "القيمة", "التفاصيل / عدد الشاحنات", "", "", ""],
+                    ["إجمالي عدد الحركات", activeData.length, `${dm.daysCount} يوم عمل (متوسط ${dm.dailyAvg} حركة/يوم)`, "", "", ""],
+                    ["سولار مؤسسات (أزرق)", dm.dieselQty, dm.dieselTrucks, "", "", ""],
+                    ["بنزين مؤسسات (برتقالي)", dm.petrolQty, dm.petrolTrucks, "", "", ""],
+                    ["الغاز (أخضر)", dm.gasQty, dm.gasTrucks, "", "", ""],
+                    ["إجمالي السولار والبنزين (لتر)", dm.liquidQty, dm.liquidTrucks, "", "", ""],
+                    ["أعلى جهة استلاماً", dm.topBenf ? dm.topBenf.name : "-", dm.topBenf ? `${dm.topBenf.total} شاحنة (${dm.topBenf.pct.toFixed(1)}%)` : "-", "", "", ""],
+                    ["", "", "", "", "", ""],
+                    ["دليل الألوان الموحّد", "", "", "", "", ""],
+                    ["سولار مؤسسات", "أزرق (#2563EB)", "بنزين مؤسسات", "برتقالي (#EA580C)", "الغاز", "أخضر (#059669)"],
+                    ["", "", "", "", "", ""],
+                    ["توزيع الشاحنات حسب الجهة المستفيدة", "", "", "", "", ""],
+                    ["الجهة المستفيدة", "سولار", "بنزين", "الغاز", "إجمالي الشاحنات", "النسبة والشريط"]
+                ];
+
+                const benfChartStart = dRows.length;
+                dm.benfBars.forEach(b => {
+                    const filled = Math.max(1, Math.round(b.pct / 10));
+                    const barTxt = `${b.pct.toFixed(1)}%  ${'█'.repeat(filled)}${'░'.repeat(Math.max(0, 10 - filled))}`;
+                    dRows.push([toEnglishDigits(b.name), b.diesel, b.petrol, b.gas, b.total, barTxt]);
+                });
+                const benfChartEnd = dRows.length - 1;
+
+                dRows.push(["", "", "", "", "", ""]);
+                const monTitleIdx = dRows.length;
+                dRows.push(["نشاط الشحنات الشهري (آخر 6 أشهر ضمن النطاق)", "", "", "", "", ""]);
+                const monHdrIdx = dRows.length;
+                dRows.push(["الشهر", "سولار", "بنزين", "الغاز", "أخرى", "الإجمالي"]);
+                const monStart = dRows.length;
+                dm.monthlyBars.forEach(m => {
+                    dRows.push([m.ym + (m.isCurrent ? '*' : ''), m.diesel, m.petrol, m.gas, m.other, m.total]);
+                });
+                const monEnd = dRows.length - 1;
+
+                const dws = XLSX.utils.aoa_to_sheet(dRows);
+                dws['!views'] = [{ rightToLeft: true }];
+                dws['!pageSetup'] = { orientation: 'portrait', paperSize: 9, fitToWidth: 1, fitToHeight: 0 };
+                dws['!merges'] = [
+                    { s: { r: 0, c: 0 }, e: { r: 0, c: 5 } },
+                    { s: { r: 1, c: 0 }, e: { r: 1, c: 5 } },
+                    { s: { r: 11, c: 0 }, e: { r: 11, c: 5 } },
+                    { s: { r: 14, c: 0 }, e: { r: 14, c: 5 } },
+                    { s: { r: monTitleIdx, c: 0 }, e: { r: monTitleIdx, c: 5 } },
+                    { s: { r: 3, c: 2 }, e: { r: 3, c: 5 } },
+                    { s: { r: 4, c: 2 }, e: { r: 4, c: 5 } },
+                    { s: { r: 5, c: 2 }, e: { r: 5, c: 5 } },
+                    { s: { r: 6, c: 2 }, e: { r: 6, c: 5 } },
+                    { s: { r: 7, c: 2 }, e: { r: 7, c: 5 } },
+                    { s: { r: 8, c: 2 }, e: { r: 8, c: 5 } },
+                    { s: { r: 9, c: 2 }, e: { r: 9, c: 5 } }
+                ];
+
+                const dRange = XLSX.utils.decode_range(dws['!ref']);
+                for (let R = dRange.s.r; R <= dRange.e.r; ++R) {
+                    for (let C = dRange.s.c; C <= dRange.e.c; ++C) {
+                        const ref = XLSX.utils.encode_cell({ r: R, c: C });
+                        if (!dws[ref]) continue;
+                        if (R === 0) dws[ref].s = titleStyle;
+                        else if (R === 1) dws[ref].s = subTitleStyle;
+                        else if (R === 11 || R === 14 || R === monTitleIdx) dws[ref].s = sectionHeaderStyle;
+                        else if (R === 3 || R === 15 || R === monHdrIdx) dws[ref].s = tableHeaderStyle;
+                        else if (R >= 4 && R <= 9) {
+                            const s = { ...cellStyle };
+                            if (R === 5) s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "2563EB" } };
+                            if (R === 6) s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "EA580C" } };
+                            if (R === 7) s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "059669" } };
+                            if (R === 8) s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "1E3A8A" } };
+                            if (C === 1 && (R === 5 || R === 6 || R === 8)) s.numFmt = '[$-en-US]#,##0.##" لتر"';
+                            if (C === 1 && R === 7) s.numFmt = '[$-en-US]#,##0.##" طن"';
+                            if (C === 1 && R === 4) s.numFmt = '[$-en-US]#,##0';
+                            if (C === 2 && R >= 5 && R <= 8) s.numFmt = '[$-en-US]#,##0" شاحنة"';
+                            dws[ref].s = s;
+                        } else if (R === 12) {
+                            const swatchMap = { 0: "2563EB", 1: "EFF6FF", 2: "EA580C", 3: "FFF7ED", 4: "059669", 5: "ECFDF5" };
+                            const isDarkSwatch = (C === 0 || C === 2 || C === 4);
+                            dws[ref].s = {
+                                font: { name: "Arial", sz: 10, bold: true, color: { rgb: isDarkSwatch ? "FFFFFF" : "1E293B" } },
+                                fill: { fgColor: { rgb: swatchMap[C] } },
+                                border: borderStyle,
+                                alignment: { horizontal: "center", vertical: "center" }
+                            };
+                        } else if ((R >= benfChartStart && R <= benfChartEnd) || (R >= monStart && R <= monEnd)) {
+                            const s = { ...cellStyle };
+                            if (C === 0) s.font = { name: "Arial", sz: 10, bold: true };
+                            if (C === 1 && R >= benfChartStart && R <= benfChartEnd) s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "2563EB" } };
+                            if (C === 2 && R >= benfChartStart && R <= benfChartEnd) s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "EA580C" } };
+                            if (C === 3 && R >= benfChartStart && R <= benfChartEnd) s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "059669" } };
+                            if (C >= 1 && C <= 4) s.numFmt = '[$-en-US]#,##0';
+                            if (C === 5 && R >= monStart && R <= monEnd) { s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "1E3A8A" } }; s.numFmt = '[$-en-US]#,##0'; }
+                            if (C === 5 && R >= benfChartStart && R <= benfChartEnd) { s.font = { name: "Courier New", sz: 9, bold: true, color: { rgb: "1E3A8A" } }; s.alignment = { horizontal: "right", vertical: "center" }; }
+                            dws[ref].s = s;
+                        }
+                    }
+                }
+                dws['!cols'] = [{ wch: 26 }, { wch: 20 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 24 }];
+                dws['!rows'] = dRows.map((_, i) => ({ hpt: i === 0 ? 28 : 21 }));
+                XLSX.utils.book_append_sheet(wb, dws, "الملخص والمؤشرات");
+            }
             return wb;
         }
 
@@ -4802,247 +5200,415 @@
             } finally { isExporting = false; }
         }
 
-        // --- محرك PDF الاحترافي الخفيف ---
-        function buildPdfPagesList() {
-            updateExportFooter();
-            const filteredData = getFilteredReportData();
-            const periodText = toEnglishDigits(document.getElementById('reportPeriodDisplay').innerText);
-            const filterSummaryText = buildFilterSummaryText();
-            const footerUserText = toEnglishDigits(document.getElementById('footerUser').innerText);
-            const footerTimeText = toEnglishDigits(document.getElementById('footerTime').innerText);
-            const showBenfSummary = document.getElementById('optShowBenfSummary')?.checked || false;
-            const showNotesCol = document.getElementById('optShowNotesCol')?.checked || false;
-            const showComparison = document.getElementById('optShowComparison')?.checked || false;
+        // --- محرك PDF فائق السرعة والخفة: رسم مباشر على Canvas 2D ---
+        function canvasRoundRect(ctx, x, y, w, h, r) {
+            const rad = Math.min(r, w / 2, h / 2);
+            ctx.beginPath();
+            ctx.moveTo(x + rad, y);
+            ctx.lineTo(x + w - rad, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+            ctx.lineTo(x + w, y + h - rad);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+            ctx.lineTo(x + rad, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+            ctx.lineTo(x, y + rad);
+            ctx.quadraticCurveTo(x, y, x + rad, y);
+            ctx.closePath();
+        }
 
-            const totals = {};
-            filteredData.forEach(item => {
-                if (!totals[item.type]) totals[item.type] = { qty: 0, trucks: 0 };
-                totals[item.type].qty += Number(item.quantity) || 0;
-                totals[item.type].trucks += (parseInt(item.trucks, 10) || 1);
+        function canvasTruncateText(ctx, text, maxW) {
+            const s = toEnglishDigits(String(text ?? ''));
+            if (maxW <= 0 || ctx.measureText(s).width <= maxW) return s;
+            let lo = 0, hi = s.length;
+            while (lo < hi) {
+                const mid = (lo + hi + 1) >> 1;
+                if (ctx.measureText(s.slice(0, mid) + '…').width <= maxW) lo = mid;
+                else hi = mid - 1;
+            }
+            return lo > 0 ? s.slice(0, lo) + '…' : '…';
+        }
+
+        function canvasText(ctx, text, x, y, opts = {}) {
+            const s = toEnglishDigits(String(text ?? ''));
+            ctx.save();
+            ctx.font = opts.font || '600 11px Cairo, "Segoe UI", Tahoma, Arial, sans-serif';
+            ctx.fillStyle = opts.color || '#1e293b';
+            ctx.textAlign = opts.align || 'right';
+            ctx.textBaseline = opts.baseline || 'middle';
+            if (opts.dir) ctx.direction = opts.dir;
+            const out = opts.maxW ? canvasTruncateText(ctx, s, opts.maxW) : s;
+            ctx.fillText(out, x, y);
+            ctx.restore();
+        }
+
+        // رسم الرقم الإنجليزي والوحدة العربية منفصلَين لمنع أي انقلاب أو تداخل على جميع المتصفحات
+        function canvasNumUnit(ctx, numStr, unitStr, cx, y, numFont, numColor, unitFont, unitColor, gap = 4) {
+            const nStr = toEnglishDigits(String(numStr));
+            const uStr = String(unitStr || '');
+            ctx.save();
+            ctx.textBaseline = 'middle';
+            ctx.textAlign = 'center';
+            ctx.font = numFont;
+            const nW = ctx.measureText(nStr).width;
+            ctx.font = unitFont;
+            const uW = uStr ? ctx.measureText(uStr).width : 0;
+            const totalW = uW + (uStr ? gap : 0) + nW;
+            const left = cx - totalW / 2;
+
+            if (uStr) {
+                ctx.direction = 'rtl';
+                ctx.font = unitFont;
+                ctx.fillStyle = unitColor;
+                ctx.fillText(uStr, left + uW / 2, y);
+            }
+            ctx.direction = 'ltr';
+            ctx.font = numFont;
+            ctx.fillStyle = numColor;
+            ctx.fillText(nStr, left + uW + (uStr ? gap : 0) + nW / 2, y);
+            ctx.restore();
+        }
+
+        function measureLegendLines(ctx, items, maxW, fontFam) {
+            ctx.save();
+            const lines = [];
+            let curLine = [];
+            let curW = 0;
+
+            ctx.font = `700 9px ${fontFam}`;
+            const titleTxt = 'دليل الألوان:';
+            const titleW = ctx.measureText(titleTxt).width + 10;
+            curLine.push({ isTitle: true, text: titleTxt, w: titleW });
+            curW += titleW;
+
+            items.forEach(it => {
+                ctx.font = `600 8.8px ${fontFam}`;
+                const tw = ctx.measureText(it.text).width;
+                const iw = (it.sym ? 10 : 13) + tw + 12;
+                if (curLine.length > 0 && (curW + iw > maxW)) {
+                    lines.push(curLine);
+                    curLine = [{ ...it, w: iw }];
+                    curW = iw;
+                } else {
+                    curLine.push({ ...it, w: iw });
+                    curW += iw;
+                }
+            });
+            if (curLine.length > 0) lines.push(curLine);
+            ctx.restore();
+            return lines;
+        }
+
+        function getDashboardCanvasHeight(ctx, metrics, contentW, fontFam) {
+            const legendItems = [
+                { color: '#2563eb', text: 'سولار مؤسسات (أزرق)' },
+                { color: '#ea580c', text: 'بنزين مؤسسات (برتقالي)' },
+                { color: '#059669', text: 'الغاز (أخضر)' }
+            ];
+            if (metrics && metrics.hasOtherFuel) legendItems.push({ color: '#64748b', text: 'أخرى (رمادي)' });
+            legendItems.push({ sym: '▲', color: '#059669', text: 'زيادة' });
+            legendItems.push({ sym: '▼', color: '#dc2626', text: 'انخفاض' });
+            legendItems.push({ sym: '*', color: '#059669', text: 'الشهر الجاري' });
+
+            const lines = (ctx && metrics) ? measureLegendLines(ctx, legendItems, contentW - 20, fontFam) : [[]];
+            const legH = lines.length > 1 ? 40 : 26;
+            // top gap(12) + section heading(20) + cards(66) + gap(10) + charts(166) + gap(8) + legend(legH) + bottom gap(6)
+            return 12 + 20 + 66 + 10 + 166 + 8 + legH + 6;
+        }
+
+        function drawDashboardOnCanvas(ctx, metrics, startY, padX, contentW, fontFam) {
+            let y = startY;
+            const rightEdge = padX + contentW;
+
+            // فاصل خفيف وعنوان واضح لقسم المؤشرات بعد الجداول
+            ctx.save();
+            ctx.setLineDash([4, 3]);
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 0.9;
+            ctx.beginPath();
+            ctx.moveTo(padX, y + 4);
+            ctx.lineTo(rightEdge, y + 4);
+            ctx.stroke();
+            ctx.restore();
+            y += 12;
+
+            canvasText(ctx, 'ملخص المؤشرات والرسومات البيانية', rightEdge, y + 8, {
+                dir: 'rtl', font: `700 12.5px ${fontFam}`, color: '#1e3a8a', maxW: contentW
+            });
+            y += 20;
+
+            const cardGap = 8;
+            const cardW = (contentW - cardGap * 3) / 4;
+            const cardH = 66;
+
+            // أولاً: 4 بطاقات KPI مرتبة من اليمين إلى اليسار
+            const cards = [
+                {
+                    title: 'إجمالي الحركات',
+                    value: `${formatNumber(metrics.mainTxnsCount)} حركة`,
+                    sub: metrics.diffCount !== null
+                        ? `${metrics.diffCount > 0 ? '▲ +' : (metrics.diffCount < 0 ? '▼ ' : '● ')}${formatNumber(metrics.diffCount)} ${metrics.compLabel}`
+                        : metrics.compLabel,
+                    subColor: metrics.diffCount > 0 ? '#059669' : (metrics.diffCount < 0 ? '#dc2626' : '#64748b'),
+                    valColor: '#0f172a',
+                    accent: '#475569',
+                    splitAccent: false
+                },
+                {
+                    title: 'السولار والبنزين',
+                    value: `${formatNumber(metrics.liquidQty)} لتر`,
+                    sub: `سولار ${formatNumber(metrics.dieselQty)} • بنزين ${formatNumber(metrics.petrolQty)}`,
+                    subColor: '#1e3a8a',
+                    valColor: '#1d4ed8',
+                    accent: '#2563eb',
+                    splitAccent: true,
+                    sub2: `${formatNumber(metrics.liquidTrucks)} شاحنة`
+                },
+                {
+                    title: 'الغاز',
+                    value: `${formatNumber(metrics.gasQty)} طن`,
+                    sub: `${formatNumber(metrics.gasTrucks)} شاحنة`,
+                    subColor: '#065f46',
+                    valColor: '#059669',
+                    accent: '#059669',
+                    splitAccent: false
+                },
+                {
+                    title: 'أعلى جهة استلاماً',
+                    value: metrics.topBenf ? metrics.topBenf.name : '-',
+                    sub: metrics.topBenf
+                        ? `${formatNumber(metrics.topBenf.total)} شاحنة (${toEnglishDigits(metrics.topBenf.pct.toFixed(0))}%)`
+                        : '-',
+                    subColor: '#4338ca',
+                    valColor: '#1e293b',
+                    accent: '#4f46e5',
+                    splitAccent: false,
+                    sub2: `متوسط يومي: ${toEnglishDigits(metrics.dailyAvg)} (${formatNumber(metrics.daysCount)} يوم)`
+                }
+            ];
+
+            cards.forEach((c, idx) => {
+                const cx = rightEdge - (idx + 1) * cardW - idx * cardGap;
+                canvasRoundRect(ctx, cx, y, cardW, cardH, 8);
+                ctx.fillStyle = '#f8fafc';
+                ctx.fill();
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 0.9;
+                ctx.stroke();
+
+                ctx.save();
+                canvasRoundRect(ctx, cx, y, cardW, cardH, 8);
+                ctx.clip();
+                if (c.splitAccent) {
+                    ctx.fillStyle = '#2563eb';
+                    ctx.fillRect(cx + cardW / 2, y, cardW / 2, 3.5);
+                    ctx.fillStyle = '#ea580c';
+                    ctx.fillRect(cx, y, cardW / 2, 3.5);
+                } else {
+                    ctx.fillStyle = c.accent;
+                    ctx.fillRect(cx, y, cardW, 3.5);
+                }
+                ctx.restore();
+
+                const rx = cx + cardW - 9;
+                canvasText(ctx, c.title, rx, y + 15, { font: `600 9.5px ${fontFam}`, color: '#64748b', dir: 'rtl', maxW: cardW - 18 });
+                canvasText(ctx, c.value, rx, y + 33, { font: `700 ${idx === 3 ? '11.5px' : '12.5px'} ${fontFam}`, color: c.valColor, dir: 'rtl', maxW: cardW - 16 });
+                canvasText(ctx, c.sub, rx, y + (c.sub2 ? 48 : 52), { font: `600 8.3px ${fontFam}`, color: c.subColor, dir: 'rtl', maxW: cardW - 14 });
+                if (c.sub2) {
+                    canvasText(ctx, c.sub2, rx, y + 58, { font: `600 8px ${fontFam}`, color: '#64748b', dir: 'rtl', maxW: cardW - 14 });
+                }
             });
 
-            const headerBlockHtml = `
-                <div style="text-align:center; border-bottom:2px solid #2563eb; padding-bottom:10px; margin-bottom:12px; direction:rtl;">
-                    <h2 style="font-weight:700; font-size:20px; color:#1e3a8a; margin:0 0 6px 0;">تقرير كمية المحروقات</h2>
-                    <p style="font-size:13px; color:#374151; font-weight:600; margin:0;">${escapeEnHtml(periodText)}</p>
-                    ${filterSummaryText ? `<p style="font-size:11px; color:#1d4ed8; font-weight:600; margin:4px 0 0 0;">${escapeEnHtml(filterSummaryText)}</p>` : ''}
-                </div>
-                <h3 style="font-weight:700; font-size:13px; color:#374151; margin:0 0 8px 0; text-align:right;">تفاصيل الحركات <span style="font-size:11px; color:#1d4ed8; font-weight:600;">(الأحدث أولاً)</span></h3>
-            `;
+            y += cardH + 10;
 
-            const theadHtml = showNotesCol ? `
-                <thead><tr style="background-color:#eff6ff; color:#1e3a8a; font-weight:700;">
-                    <th style="border:1px solid #cbd5e1; padding:6px 5px; width:9%; text-align:center;">الرقم</th>
-                    <th style="border:1px solid #cbd5e1; padding:6px 5px; width:13%; text-align:center;">التاريخ</th>
-                    <th style="border:1px solid #cbd5e1; padding:6px 5px; width:20%; text-align:center;">الجهة المستفيدة</th>
-                    <th style="border:1px solid #cbd5e1; padding:6px 5px; width:15%; text-align:center;">الصنف</th>
-                    <th style="border:1px solid #cbd5e1; padding:6px 5px; width:12%; text-align:center;">الشاحنات</th>
-                    <th style="border:1px solid #cbd5e1; padding:6px 5px; width:16%; text-align:center;">الكمية</th>
-                    <th style="border:1px solid #cbd5e1; padding:6px 5px; width:15%; text-align:center;">ملاحظات</th>
-                </tr></thead>
-            ` : `
-                <thead><tr style="background-color:#eff6ff; color:#1e3a8a; font-weight:700;">
-                    <th style="border:1px solid #cbd5e1; padding:6px 5px; width:11%; text-align:center;">رقم المعاملة</th>
-                    <th style="border:1px solid #cbd5e1; padding:6px 5px; width:14%; text-align:center;">التاريخ</th>
-                    <th style="border:1px solid #cbd5e1; padding:6px 5px; width:24%; text-align:center;">الجهة المستفيدة</th>
-                    <th style="border:1px solid #cbd5e1; padding:6px 5px; width:18%; text-align:center;">الصنف</th>
-                    <th style="border:1px solid #cbd5e1; padding:6px 5px; width:14%; text-align:center;">عدد الشاحنات</th>
-                    <th style="border:1px solid #cbd5e1; padding:6px 5px; width:19%; text-align:center;">الكمية</th>
-                </tr></thead>
-            `;
+            // ثانياً: الرسمان البيانيان المتجاوران بنفس نظام الألوان الدلالي
+            const chGap = 10;
+            const chW = (contentW - chGap) / 2;
+            const chH = 166;
+            const rightChX = rightEdge - chW;
+            const leftChX = padX;
 
-            const rowHtmlList = filteredData.map((item, idx) => `
-                <tr style="background-color:${idx % 2 === 1 ? '#f8fafc' : '#ffffff'};">
-                    <td style="border:1px solid #cbd5e1; padding:4px 5px; font-weight:700; color:#1e40af; text-align:center; font-size:11px;"><span dir="ltr">${escapeEnHtml(item.serialNo || '-')}</span></td>
-                    <td style="border:1px solid #cbd5e1; padding:4px 5px; text-align:center; white-space:nowrap; font-size:11px;"><span dir="ltr">${escapeEnHtml(item.date)}</span></td>
-                    <td style="border:1px solid #cbd5e1; padding:4px 5px; text-align:center; font-size:11px;">${escapeEnHtml(item.beneficiary)}</td>
-                    <td style="border:1px solid #cbd5e1; padding:4px 5px; text-align:center; font-size:11px;">${escapeEnHtml(item.type)}</td>
-                    <td style="border:1px solid #cbd5e1; padding:4px 5px; font-weight:600; text-align:center; white-space:nowrap; font-size:11px;"><span dir="ltr">${formatNumber(item.trucks || 1)}</span>&nbsp;شاحنة</td>
-                    <td style="border:1px solid #cbd5e1; padding:4px 5px; text-align:center; white-space:nowrap; font-size:11px;"><span dir="ltr" style="font-weight:700;">${formatNumber(item.quantity)}</span>&nbsp;<span style="color:#64748b; font-size:10px;">${escapeHtml(item.unit || '')}</span></td>
-                    ${showNotesCol ? `<td style="border:1px solid #cbd5e1; padding:4px 5px; text-align:center; color:#475569; font-size:10px;">${escapeEnHtml(item.notes || '-')}</td>` : ''}
-                </tr>
-            `);
+            // الرسم الأيمن: توزيع الشاحنات حسب الجهة
+            canvasRoundRect(ctx, rightChX, y, chW, chH, 8);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 0.9;
+            ctx.stroke();
+            canvasText(ctx, 'توزيع الشاحنات حسب الجهة (ملوّن حسب الصنف)', rightChX + chW - 10, y + 15, { font: `700 10.5px ${fontFam}`, color: '#1e293b', dir: 'rtl', maxW: chW - 20 });
 
-            let benfSummaryHtml = '';
-            if (showBenfSummary) {
-                const benfSummaries = computeBeneficiarySummaries(filteredData);
-                let benfRowsHtml = '';
-                if (benfSummaries.length > 0) {
-                    let prevBenf = null, grpIdx = -1;
-                    benfRowsHtml = benfSummaries.map(r => {
-                        const isNewGroup = r.beneficiary !== prevBenf;
-                        if (isNewGroup) { grpIdx++; prevBenf = r.beneficiary; }
-                        const bgStyle = grpIdx % 2 === 1 ? 'background-color:#f0fdf4;' : 'background-color:#ffffff;';
-                        const topBorder = (isNewGroup && grpIdx > 0) ? 'border-top:2px solid #94a3b8;' : 'border-top:1px solid #cbd5e1;';
-                        return `
-                            <tr style="${bgStyle}">
-                                <td style="border:1px solid #cbd5e1; ${topBorder} padding:5px 8px; font-weight:700; color:#1e293b; text-align:center;">${escapeEnHtml(r.beneficiary)}</td>
-                                <td style="border:1px solid #cbd5e1; ${topBorder} padding:5px 8px; text-align:center;">${escapeEnHtml(r.type)}</td>
-                                <td style="border:1px solid #cbd5e1; ${topBorder} padding:5px 8px; text-align:center;"><span dir="ltr">${formatNumber(r.count)}</span></td>
-                                <td style="border:1px solid #cbd5e1; ${topBorder} padding:5px 8px; font-weight:600; text-align:center;"><span dir="ltr">${formatNumber(r.trucks)}</span>&nbsp;شاحنة</td>
-                                <td style="border:1px solid #cbd5e1; ${topBorder} padding:5px 8px; font-weight:700; color:#047857; text-align:center;"><span dir="ltr">${formatNumber(r.qty)}</span>&nbsp;<span style="color:#64748b; font-size:10px;">${getExpectedUnitForType(r.type)}</span></td>
-                            </tr>
-                        `;
-                    }).join('');
-                } else {
-                    benfRowsHtml = `<tr><td colspan="5" style="border:1px solid #cbd5e1; padding:8px; color:#64748b; text-align:center;">لا توجد بيانات</td></tr>`;
-                }
-                benfSummaryHtml = `
-                    <div style="margin-top:14px; direction:rtl;">
-                        <h3 style="font-weight:700; font-size:13px; color:#065f46; margin:0 0 6px 0; text-align:right;">1. تجميع الكميات وعدد الشاحنات حسب الجهة المستفيدة</h3>
-                        <table style="width:100%; font-size:11px; text-align:center; border-collapse:collapse; border:1px solid #cbd5e1; direction:rtl;">
-                            <thead><tr style="background-color:#ecfdf5; color:#065f46; font-weight:700;">
-                                <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center;">الجهة المستفيدة</th>
-                                <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center;">الصنف</th>
-                                <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center;">عدد الحركات</th>
-                                <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center;">إجمالي الشاحنات</th>
-                                <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center;">إجمالي الكمية</th>
-                            </tr></thead>
-                            <tbody>${benfRowsHtml}</tbody>
-                        </table>
-                    </div>
-                `;
-            }
-
-            const totalEntries = Object.entries(totals);
-            const summaryRowsHtml = totalEntries.length === 0
-                ? `<tr><td colspan="3" style="border:1px solid #cbd5e1; padding:8px; color:#64748b; text-align:center;">لا توجد حركات مسجلة لهذه الفترة</td></tr>`
-                : totalEntries.map(([type, dataObj]) => `
-                    <tr>
-                        <td style="border:1px solid #cbd5e1; padding:6px 8px; font-weight:700; text-align:center;">${escapeEnHtml(type)}</td>
-                        <td style="border:1px solid #cbd5e1; padding:6px 8px; font-weight:700; color:#374151; text-align:center;"><span dir="ltr">${formatNumber(dataObj.trucks)}</span>&nbsp;شاحنة</td>
-                        <td style="border:1px solid #cbd5e1; padding:6px 8px; font-weight:700; color:#1d4ed8; text-align:center;"><span dir="ltr">${formatNumber(dataObj.qty)}</span>&nbsp;<span style="color:#64748b; font-size:10px;">${getExpectedUnitForType(type)}</span></td>
-                    </tr>
-                `).join('');
-
-            const grandTotalHtml = `
-                <div style="margin-top:14px; direction:rtl;">
-                    <h3 style="font-weight:700; font-size:13px; color:#1e3a8a; margin:0 0 6px 0; text-align:right;">${showBenfSummary ? '2. الإجمالي الكلي حسب النوع (الصنف)' : 'الإجمالي الكلي حسب النوع (الصنف)'}</h3>
-                    <table style="width:100%; font-size:12px; text-align:center; border-collapse:collapse; border:1px solid #cbd5e1; direction:rtl;">
-                        <thead><tr style="background-color:#eff6ff; color:#1e3a8a; font-weight:700;">
-                            <th style="border:1px solid #cbd5e1; padding:6px 8px; width:33.3%; text-align:center;">الصنف</th>
-                            <th style="border:1px solid #cbd5e1; padding:6px 8px; width:33.3%; text-align:center;">إجمالي الشاحنات</th>
-                            <th style="border:1px solid #cbd5e1; padding:6px 8px; width:33.3%; text-align:center;">إجمالي الكمية</th>
-                        </tr></thead>
-                        <tbody>${summaryRowsHtml}</tbody>
-                    </table>
-                </div>
-            `;
-
-            let comparisonHtml = '';
-            if (showComparison) {
-                const cmp = computePeriodComparison();
-                const cmpRowsHtml = cmp.rows.length === 0
-                    ? `<tr><td colspan="5" style="border:1px solid #cbd5e1; padding:6px; color:#64748b; text-align:center;">لا توجد بيانات</td></tr>`
-                    : cmp.rows.map(r => {
-                        const col = r.diff > 0 ? '#059669' : (r.diff < 0 ? '#dc2626' : '#334155');
-                        const sign = r.diff > 0 ? '+' : '';
-                        const pctTxt = r.pct === null ? (r.cur > 0 ? 'جديد' : '0%') : `${sign}${toEnglishDigits(r.pct.toFixed(1))}%`;
-                        return `
-                            <tr>
-                                <td style="border:1px solid #cbd5e1; padding:5px 8px; font-weight:700; text-align:center;">${escapeEnHtml(r.type)}</td>
-                                <td style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center;"><span dir="ltr">${formatNumber(r.prev)}</span> ${r.unit}</td>
-                                <td style="border:1px solid #cbd5e1; padding:5px 8px; font-weight:700; text-align:center;"><span dir="ltr">${formatNumber(r.cur)}</span> ${r.unit}</td>
-                                <td style="border:1px solid #cbd5e1; padding:5px 8px; font-weight:700; color:${col}; text-align:center;"><span dir="ltr">${sign}${formatNumber(r.diff)}</span> ${r.unit}</td>
-                                <td style="border:1px solid #cbd5e1; padding:5px 8px; font-weight:700; color:${col}; text-align:center;"><span dir="ltr">${pctTxt}</span></td>
-                            </tr>
-                        `;
-                    }).join('');
-                comparisonHtml = `
-                    <div style="margin-top:14px; direction:rtl;">
-                        <h3 style="font-weight:700; font-size:12px; color:#92400e; margin:0 0 6px 0; text-align:right;">${showBenfSummary ? '3.' : '2.'} مقارنة بالفترة السابقة — ${escapeEnHtml(cmp.label)}</h3>
-                        <table style="width:100%; font-size:11px; text-align:center; border-collapse:collapse; border:1px solid #cbd5e1; direction:rtl;">
-                            <thead><tr style="background-color:#fffbeb; color:#92400e; font-weight:700;">
-                                <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center;">الصنف</th>
-                                <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center;">الفترة السابقة</th>
-                                <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center;">الفترة الحالية</th>
-                                <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center;">الفرق</th>
-                                <th style="border:1px solid #cbd5e1; padding:5px 8px; text-align:center;">التغيير %</th>
-                            </tr></thead>
-                            <tbody>${cmpRowsHtml}</tbody>
-                        </table>
-                    </div>
-                `;
-            }
-
-            const footerBlockHtml = `
-                <div style="margin-top:14px; border-top:1px solid #cbd5e1; padding-top:8px; font-size:11px; color:#475569; display:flex; justify-content:space-between; align-items:center; direction:rtl;">
-                    <span style="font-weight:700;">${escapeEnHtml(footerUserText)}</span>
-                    <span style="font-weight:700;">${escapeEnHtml(footerTimeText)}</span>
-                </div>
-            `;
-
-            const measureBox = document.createElement('div');
-            measureBox.className = 'pdf-page-sheet';
-            measureBox.style.cssText = 'position:fixed; top:0; left:0; width:720px; background:#ffffff; color:#1f2937; z-index:-10; visibility:hidden; direction:rtl; padding:0;';
-            measureBox.innerHTML = `
-                <div id="m-header">${headerBlockHtml}</div>
-                <table style="width:100%; font-size:12px; text-align:center; border-collapse:collapse; border:1px solid #cbd5e1; direction:rtl;">${theadHtml}<tbody id="m-rows">${rowHtmlList.join('')}</tbody></table>
-                <div id="m-benf">${benfSummaryHtml}</div>
-                <div id="m-grand">${grandTotalHtml}</div>
-                <div id="m-cmp">${comparisonHtml}</div>
-                <div id="m-footer">${footerBlockHtml}</div>
-            `;
-            document.body.appendChild(measureBox);
-
-            const maxContentHeightPx = 985;
-            const headerHeight = measureBox.querySelector('#m-header').offsetHeight || 110;
-            const theadHeight = measureBox.querySelector('thead').offsetHeight || 34;
-            const benfHeight = showBenfSummary ? (measureBox.querySelector('#m-benf').offsetHeight || 180) : 0;
-            const grandHeight = measureBox.querySelector('#m-grand').offsetHeight || 130;
-            const cmpHeight = showComparison ? (measureBox.querySelector('#m-cmp').offsetHeight || 140) : 0;
-            const footerHeight = measureBox.querySelector('#m-footer').offsetHeight || 36;
-            const measuredRows = Array.from(measureBox.querySelectorAll('#m-rows tr')).map(tr => tr.offsetHeight || 25);
-            document.body.removeChild(measureBox);
-
-            const totalSummaryHeight = benfHeight + grandHeight + cmpHeight + footerHeight + 24;
-            const pages = [];
-            let currentRows = [];
-            let currentHeight = headerHeight + theadHeight;
-
-            for (let i = 0; i < rowHtmlList.length; i++) {
-                const rH = measuredRows[i];
-                if (currentRows.length > 0 && (currentHeight + rH > maxContentHeightPx)) {
-                    pages.push({ isFirst: pages.length === 0, rows: currentRows, includeBenf: false, includeGrand: false, includeCmp: false, includeFooter: false });
-                    currentRows = [rowHtmlList[i]];
-                    currentHeight = theadHeight + rH;
-                } else {
-                    currentRows.push(rowHtmlList[i]);
-                    currentHeight += rH;
-                }
-            }
-
-            if (pages.length === 0 && currentRows.length === 0) {
-                pages.push({ isFirst: true, rows: [], includeBenf: showBenfSummary, includeGrand: true, includeCmp: showComparison, includeFooter: true });
-            } else if ((currentHeight + totalSummaryHeight) <= maxContentHeightPx) {
-                pages.push({ isFirst: pages.length === 0, rows: currentRows, includeBenf: showBenfSummary, includeGrand: true, includeCmp: showComparison, includeFooter: true });
-            } else if (totalSummaryHeight <= maxContentHeightPx) {
-                pages.push({ isFirst: pages.length === 0, rows: currentRows, includeBenf: false, includeGrand: false, includeCmp: false, includeFooter: false });
-                pages.push({ isFirst: false, rows: [], includeBenf: showBenfSummary, includeGrand: true, includeCmp: showComparison, includeFooter: true });
+            if (metrics.benfBars.length === 0) {
+                canvasText(ctx, 'لا توجد بيانات للرسم', rightChX + chW / 2, y + chH / 2, { align: 'center', font: `600 10px ${fontFam}`, color: '#94a3b8' });
             } else {
-                pages.push({ isFirst: pages.length === 0, rows: currentRows, includeBenf: false, includeGrand: false, includeCmp: false, includeFooter: false });
-                if (showBenfSummary) pages.push({ isFirst: false, rows: [], includeBenf: true, includeGrand: false, includeCmp: false, includeFooter: false });
-                pages.push({ isFirst: false, rows: [], includeBenf: false, includeGrand: true, includeCmp: showComparison, includeFooter: true });
+                const maxB = Math.max(...metrics.benfBars.map(b => b.total), 1);
+                const rowStep = Math.min(22, (chH - 32) / metrics.benfBars.length);
+                const nameColW = 108;
+                const valColW = 66;
+                const barTrackX = rightChX + 10 + valColW + 6;
+                const barTrackW = chW - 20 - nameColW - valColW - 12;
+
+                metrics.benfBars.forEach((b, idx) => {
+                    const ry = y + 32 + idx * rowStep;
+                    canvasText(ctx, b.name, rightChX + chW - 10, ry + 7, { font: `700 9.5px ${fontFam}`, color: '#334155', dir: 'rtl', maxW: nameColW });
+
+                    canvasRoundRect(ctx, barTrackX, ry + 1, barTrackW, 11, 4);
+                    ctx.fillStyle = '#f1f5f9';
+                    ctx.fill();
+
+                    const fillTotalW = Math.max(4, (b.total / maxB) * barTrackW);
+                    let cursorRight = barTrackX + barTrackW;
+                    ctx.save();
+                    canvasRoundRect(ctx, cursorRight - fillTotalW, ry + 1, fillTotalW, 11, 4);
+                    ctx.clip();
+                    ['diesel', 'petrol', 'gas', 'other'].forEach(k => {
+                        if (b[k] <= 0) return;
+                        const segW = (b[k] / b.total) * fillTotalW;
+                        ctx.fillStyle = FUEL_COLORS[k].color;
+                        ctx.fillRect(cursorRight - segW, ry + 1, segW + 0.5, 11);
+                        cursorRight -= segW;
+                    });
+                    ctx.restore();
+
+                    canvasText(ctx, `${formatNumber(b.total)} (${toEnglishDigits(b.pct.toFixed(0))}%)`, rightChX + 10, ry + 7, { align: 'left', dir: 'ltr', font: `700 9px ${fontFam}`, color: '#0f172a', maxW: valColW });
+                });
             }
 
-            const totalPages = pages.length;
-            return pages.map((p, idx) => {
-                let innerHtml = '';
-                if (p.isFirst) innerHtml += headerBlockHtml;
-                if (p.rows.length > 0) innerHtml += `<table style="width:100%; font-size:12px; text-align:center; border-collapse:collapse; border:1px solid #cbd5e1; direction:rtl;">${theadHtml}<tbody>${p.rows.join('')}</tbody></table>`;
-                if (p.includeBenf) innerHtml += benfSummaryHtml;
-                if (p.includeGrand) innerHtml += grandTotalHtml;
-                if (p.includeCmp) innerHtml += comparisonHtml;
-                if (p.includeFooter) innerHtml += footerBlockHtml;
-                return `
-                    <div id="pdfCapturePage" class="pdf-page-sheet" style="width:720px; min-height:1020px; background:#ffffff; direction:rtl; unicode-bidi:embed; color:#1f2937; display:flex; flex-direction:column; justify-content:space-between; padding:6px 4px 4px 4px; margin:0;">
-                        <div>${innerHtml}</div>
-                        <div style="margin-top:12px; padding-top:6px; border-top:1px dashed #e2e8f0; text-align:left; font-size:11px; color:#64748b; font-weight:600; direction:rtl;">
-                            صفحة <span dir="ltr">${idx + 1}</span> من <span dir="ltr">${totalPages}</span>
-                        </div>
-                    </div>
-                `;
+            // الرسم الأيسر: نشاط الشحنات الشهري
+            canvasRoundRect(ctx, leftChX, y, chW, chH, 8);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 0.9;
+            ctx.stroke();
+            canvasText(ctx, 'نشاط الشحنات الشهري (آخر 6 أشهر)', leftChX + chW - 10, y + 15, { font: `700 10.5px ${fontFam}`, color: '#1e293b', dir: 'rtl', maxW: chW - 20 });
+
+            if (metrics.monthlyBars.length === 0) {
+                canvasText(ctx, 'لا توجد بيانات شهرية', leftChX + chW / 2, y + chH / 2, { align: 'center', font: `600 10px ${fontFam}`, color: '#94a3b8' });
+            } else {
+                const maxM = Math.max(...metrics.monthlyBars.map(m => m.total), 1);
+                const baseY = y + chH - 24;
+                const plotH = chH - 64;
+                const plotX = leftChX + 16;
+                const plotW = chW - 32;
+                const slotW = plotW / metrics.monthlyBars.length;
+
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(plotX, baseY);
+                ctx.lineTo(plotX + plotW, baseY);
+                ctx.stroke();
+
+                metrics.monthlyBars.forEach((m, i) => {
+                    const barW = Math.min(34, slotW * 0.56);
+                    const bx = plotX + i * slotW + (slotW - barW) / 2;
+                    const totalH = Math.max(5, (m.total / maxM) * plotH);
+                    let curTop = baseY;
+
+                    ['diesel', 'petrol', 'gas', 'other'].forEach(k => {
+                        if (m[k] <= 0) return;
+                        const sH = (m[k] / m.total) * totalH;
+                        ctx.fillStyle = FUEL_COLORS[k].color;
+                        ctx.fillRect(bx, curTop - sH, barW, sH + 0.5);
+                        curTop -= sH;
+                    });
+
+                    if (m.isCurrent) {
+                        ctx.save();
+                        ctx.setLineDash([3, 2]);
+                        ctx.strokeStyle = '#059669';
+                        ctx.lineWidth = 1.2;
+                        ctx.strokeRect(bx - 1.5, baseY - totalH - 1.5, barW + 3, totalH + 3);
+                        ctx.restore();
+                    }
+
+                    canvasText(ctx, formatNumber(m.total), bx + barW / 2, baseY - totalH - 8, { align: 'center', dir: 'ltr', font: `700 9.5px ${fontFam}`, color: '#0f172a' });
+                    canvasText(ctx, m.ym.slice(2) + (m.isCurrent ? '*' : ''), bx + barW / 2, baseY + 12, { align: 'center', dir: 'ltr', font: `600 9px ${fontFam}`, color: m.isCurrent ? '#059669' : '#64748b' });
+                });
+            }
+
+            y += chH + 8;
+
+            // ثالثاً: شريط دليل الألوان مع التفاف ذكي يمنع أي قص على الحافة اليسرى
+            const legendItems = [
+                { color: '#2563eb', text: 'سولار مؤسسات (أزرق)' },
+                { color: '#ea580c', text: 'بنزين مؤسسات (برتقالي)' },
+                { color: '#059669', text: 'الغاز (أخضر)' }
+            ];
+            if (metrics.hasOtherFuel) legendItems.push({ color: '#64748b', text: 'أخرى (رمادي)' });
+            legendItems.push({ sym: '▲', color: '#059669', text: 'زيادة' });
+            legendItems.push({ sym: '▼', color: '#dc2626', text: 'انخفاض' });
+            legendItems.push({ sym: '*', color: '#059669', text: 'الشهر الجاري' });
+
+            const legendLines = measureLegendLines(ctx, legendItems, contentW - 20, fontFam);
+            const legH = legendLines.length > 1 ? 40 : 26;
+            canvasRoundRect(ctx, padX, y, contentW, legH, 7);
+            ctx.fillStyle = '#f8fafc';
+            ctx.fill();
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 0.8;
+            ctx.stroke();
+
+            ctx.save();
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            ctx.direction = 'rtl';
+            legendLines.forEach((lineItems, li) => {
+                const ly = y + (legendLines.length > 1 ? (12 + li * 16) : (legH / 2));
+                let lx = rightEdge - 10;
+                lineItems.forEach(it => {
+                    if (it.isTitle) {
+                        ctx.font = `700 9px ${fontFam}`;
+                        ctx.fillStyle = '#0f172a';
+                        ctx.fillText(it.text, lx, ly);
+                        lx -= it.w;
+                        return;
+                    }
+                    ctx.font = `600 8.8px ${fontFam}`;
+                    const tw = ctx.measureText(it.text).width;
+                    if (it.sym) {
+                        ctx.fillStyle = it.color;
+                        ctx.font = `700 10px ${fontFam}`;
+                        ctx.fillText(it.sym, lx, ly);
+                        lx -= 10;
+                    } else {
+                        ctx.fillStyle = it.color;
+                        canvasRoundRect(ctx, lx - 9, ly - 4.5, 9, 9, 2);
+                        ctx.fill();
+                        lx -= 13;
+                    }
+                    ctx.fillStyle = '#334155';
+                    ctx.font = `600 8.8px ${fontFam}`;
+                    ctx.fillText(it.text, lx, ly);
+                    lx -= tw + 12;
+                });
             });
+            ctx.restore();
+
+            return y + legH + 6;
+        }
+
+        function drawTableHeaderBar(ctx, cols, padX, y, h, fontFam) {
+            let x = padX;
+            const totalW = cols.reduce((s, c) => s + c.w, 0);
+            ctx.fillStyle = '#eff6ff';
+            ctx.fillRect(padX, y, totalW, h);
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 0.8;
+            ctx.strokeRect(padX, y, totalW, h);
+
+            cols.forEach((c, idx) => {
+                if (idx > 0) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x, y + h);
+                    ctx.stroke();
+                }
+                canvasText(ctx, c.title, x + c.w / 2, y + h / 2, {
+                    align: 'center', dir: 'rtl', font: `700 10px ${fontFam}`, color: '#1e3a8a', maxW: c.w - 6
+                });
+                x += c.w;
+            });
+            return y + h;
         }
 
         async function generatePdfBlob() {
@@ -5054,67 +5620,377 @@
 
             try {
                 await ensurePdfLibs();
-                if (titleEl) titleEl.textContent = `جاري تجهيز ملف PDF (${qCfg.label})...`;
+                if (titleEl) titleEl.textContent = `جاري إنشاء PDF السريع (${qCfg.label})...`;
+                if (progressText) progressText.textContent = 'تجهيز الملخص والرسومات والجداول...';
+
                 if (document.fonts && document.fonts.ready) {
-                    try { await promiseWithTimeout(document.fonts.ready, 1200); } catch (_) {}
+                    try { await promiseWithTimeout(document.fonts.ready, 800); } catch (_) {}
                 }
 
-                const pageHtmlList = buildPdfPagesList();
+                updateExportFooter();
+                const filteredData = getFilteredReportData();
+                const periodText = toEnglishDigits(document.getElementById('reportPeriodDisplay').innerText);
+                const filterSummaryText = buildFilterSummaryText();
+                const footerUserText = toEnglishDigits(document.getElementById('footerUser').innerText);
+                const footerTimeText = toEnglishDigits(document.getElementById('footerTime').innerText);
+                const includeDash = document.getElementById('optIncludeDashboard')?.checked !== false;
+                const showBenfSummary = document.getElementById('optShowBenfSummary')?.checked || false;
+                const showNotesCol = document.getElementById('optShowNotesCol')?.checked || false;
+                const showComparison = document.getElementById('optShowComparison')?.checked || false;
+
+                const fontFam = 'Cairo, "Segoe UI", Tahoma, Arial, sans-serif';
+                const PAGE_W = 720, PAGE_H = 1018;
+                const PAD_X = 24, CONTENT_W = PAGE_W - PAD_X * 2;
+                const BOTTOM_Y = 978;
+                const ROW_H = 22.5;
+                const HDR_H = 25;
+
+                const cols = showNotesCol ? [
+                    { key: 'notes',  title: 'ملاحظات',         w: 112 },
+                    { key: 'qty',    title: 'الكمية',           w: 106 },
+                    { key: 'trucks', title: 'الشاحنات',         w: 76 },
+                    { key: 'type',   title: 'الصنف',            w: 96 },
+                    { key: 'benf',   title: 'الجهة المستفيدة', w: 136 },
+                    { key: 'date',   title: 'التاريخ',          w: 88 },
+                    { key: 'serial', title: 'الرقم',            w: 58 }
+                ] : [
+                    { key: 'qty',    title: 'الكمية',           w: 124 },
+                    { key: 'trucks', title: 'عدد الشاحنات',     w: 92 },
+                    { key: 'type',   title: 'الصنف',            w: 118 },
+                    { key: 'benf',   title: 'الجهة المستفيدة', w: 162 },
+                    { key: 'date',   title: 'التاريخ',          w: 102 },
+                    { key: 'serial', title: 'رقم المعاملة',     w: 74 }
+                ];
+
+                const benfRows = showBenfSummary ? computeBeneficiarySummaries(filteredData) : [];
+                const totalsMap = {};
+                filteredData.forEach(item => {
+                    if (!totalsMap[item.type]) totalsMap[item.type] = { qty: 0, trucks: 0 };
+                    totalsMap[item.type].qty += Number(item.quantity) || 0;
+                    totalsMap[item.type].trucks += (parseInt(item.trucks, 10) || 1);
+                });
+                const grandRows = Object.entries(totalsMap);
+                const cmpData = showComparison ? computePeriodComparison() : null;
+
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(PAGE_W * qCfg.scale);
+                canvas.height = Math.round(PAGE_H * qCfg.scale);
+                const ctx = canvas.getContext('2d');
+
+                const beginPage = () => {
+                    ctx.setTransform(1, 0, 0, 1, 0, 0);
+                    ctx.scale(qCfg.scale, qCfg.scale);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, PAGE_W, PAGE_H);
+                };
+
+                const metricsForPdf = includeDash ? computeDashboardMetrics(filteredData, true) : null;
+                const dashBlockH = (includeDash && metricsForPdf) ? getDashboardCanvasHeight(ctx, metricsForPdf, CONTENT_W, fontFam) : 0;
+
+                // خطة الصفحات: العنوان ← جدول التفاصيل ← التجميعية حسب الجهة ← الإجمالي الكلي ← المقارنة ← المؤشرات والرسومات ← التذييل
+                const newEmptyPage = (isFirst = false) => ({
+                    title: isFirst,
+                    detailRows: [],
+                    drawBenf: false,
+                    drawGrand: false,
+                    drawCmp: false,
+                    drawDash: false,
+                    drawFooter: false
+                });
+
+                const pageOps = [];
+                let curPage = newEmptyPage(true);
+                let curY = 22 + (filterSummaryText ? 76 : 60);
+
+                if (filteredData.length > 0) {
+                    curY += 20 + HDR_H;
+                    for (let i = 0; i < filteredData.length; i++) {
+                        if (curY + ROW_H > BOTTOM_Y) {
+                            pageOps.push(curPage);
+                            curPage = newEmptyPage(false);
+                            curY = 24 + HDR_H;
+                        }
+                        curPage.detailRows.push({ item: filteredData[i], alt: i % 2 === 1 });
+                        curY += ROW_H;
+                    }
+                } else {
+                    curY += 48;
+                }
+
+                // توزيع الكتل الختامية بالترتيب المطلوب مع منع قص أي جدول أو رسم بين صفحتين
+                const benfBlockH = showBenfSummary ? (14 + 18 + 24 + Math.max(1, benfRows.length) * 21) : 0;
+                const grandBlockH = 14 + 18 + 24 + Math.max(1, grandRows.length) * 22;
+                const cmpBlockH = (showComparison && cmpData) ? (14 + 18 + 24 + Math.max(1, cmpData.rows.length) * 21) : 0;
+                const footerBlockH = 34;
+
+                const endBlocks = [];
+                if (showBenfSummary) endBlocks.push({ flag: 'drawBenf', h: benfBlockH });
+                endBlocks.push({ flag: 'drawGrand', h: grandBlockH });
+                if (showComparison && cmpData) endBlocks.push({ flag: 'drawCmp', h: cmpBlockH });
+                if (includeDash && metricsForPdf) endBlocks.push({ flag: 'drawDash', h: dashBlockH });
+
+                const hasContentOnPage = (pg) => pg.detailRows.length > 0 || pg.drawBenf || pg.drawGrand || pg.drawCmp || pg.drawDash;
+
+                endBlocks.forEach((blk, idx) => {
+                    const isLastBlk = idx === endBlocks.length - 1;
+                    const needed = blk.h + (isLastBlk ? footerBlockH : 0);
+                    if (curY + needed > BOTTOM_Y && hasContentOnPage(curPage)) {
+                        pageOps.push(curPage);
+                        curPage = newEmptyPage(false);
+                        curY = 24;
+                    }
+                    curPage[blk.flag] = true;
+                    curY += blk.h;
+                });
+
+                if (curY + footerBlockH > BOTTOM_Y && hasContentOnPage(curPage)) {
+                    pageOps.push(curPage);
+                    curPage = newEmptyPage(false);
+                }
+                curPage.drawFooter = true;
+                pageOps.push(curPage);
+
+                const totalPages = pageOps.length;
                 const { jsPDF } = window.jspdf;
                 const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
 
-                const host = document.createElement('div');
-                host.id = 'pdfCaptureHost';
-                host.style.cssText = 'position:fixed; top:0; left:0; right:auto; width:720px; margin:0; padding:0; direction:ltr; z-index:40; background:#ffffff; pointer-events:none; overflow:visible;';
-                document.body.appendChild(host);
+                for (let pIdx = 0; pIdx < totalPages; pIdx++) {
+                    if (progressText) progressText.textContent = `رسم الصفحة ${pIdx + 1} من ${totalPages}...`;
+                    const p = pageOps[pIdx];
+                    beginPage();
+                    let y = 22;
 
-                try {
-                    for (let i = 0; i < pageHtmlList.length; i++) {
-                        if (progressText) progressText.textContent = `جاري تجهيز الصفحة ${i + 1} من ${pageHtmlList.length}...`;
-                        await new Promise((r) => setTimeout(r, 0));
-
-                        host.innerHTML = pageHtmlList[i];
-                        const pageEl = host.querySelector('#pdfCapturePage');
-                        const captureHeight = Math.max(pageEl.scrollHeight, pageEl.offsetHeight, 1020);
-
-                        const canvas = await window.html2canvas(pageEl, {
-                            scale: qCfg.scale,
-                            useCORS: true,
-                            backgroundColor: '#ffffff',
-                            logging: false,
-                            removeContainer: true,
-                            scrollX: 0, scrollY: 0, x: 0, y: 0,
-                            width: 720, height: captureHeight,
-                            windowWidth: 720, windowHeight: captureHeight + 40,
-                            onclone: function(clonedDoc) {
-                                clonedDoc.documentElement.classList.remove('dark');
-                                clonedDoc.documentElement.setAttribute('dir', 'ltr');
-                                clonedDoc.documentElement.style.cssText = 'margin:0 !important; padding:0 !important; width:720px !important; overflow:visible !important; background:#ffffff !important;';
-                                clonedDoc.body.style.cssText = 'margin:0 !important; padding:0 !important; width:720px !important; overflow:visible !important; background:#ffffff !important; color:#1f2937 !important;';
-                                Array.from(clonedDoc.body.children).forEach(child => {
-                                    if (child.id !== 'pdfCaptureHost') child.remove();
-                                });
-                                Array.from(clonedDoc.head.querySelectorAll('script')).forEach(el => el.remove());
-                                const clonedHost = clonedDoc.getElementById('pdfCaptureHost');
-                                if (clonedHost) {
-                                    clonedHost.style.cssText = 'position:absolute !important; top:0 !important; left:0 !important; right:auto !important; width:720px !important; margin:0 !important; padding:0 !important; direction:ltr !important; background:#ffffff !important;';
-                                }
-                            }
-                        });
-
-                        const imgData = canvas.toDataURL('image/jpeg', qCfg.jpegQuality);
-                        canvas.width = 0; canvas.height = 0;
-
-                        if (i > 0) pdf.addPage('a4', 'portrait');
-                        const maxW = 190, maxH = 277;
-                        let renderW = maxW, renderH = (captureHeight * renderW) / 720;
-                        if (renderH > maxH) { renderH = maxH; renderW = (720 * renderH) / captureHeight; }
-                        pdf.addImage(imgData, 'JPEG', (210 - renderW) / 2, 10, renderW, renderH, undefined, 'FAST');
+                    if (p.title) {
+                        canvasText(ctx, 'تقرير كمية المحروقات', PAGE_W / 2, y + 12, { align: 'center', dir: 'rtl', font: `700 20px ${fontFam}`, color: '#1e3a8a' });
+                        y += 30;
+                        const safePeriod = periodText.replace(/(\d{4}-\d{2}-\d{2})/g, '\u2066$1\u2069');
+                        canvasText(ctx, safePeriod, PAGE_W / 2, y + 6, { align: 'center', dir: 'rtl', font: `600 12px ${fontFam}`, color: '#334155', maxW: CONTENT_W });
+                        y += 18;
+                        if (filterSummaryText) {
+                            canvasText(ctx, filterSummaryText, PAGE_W / 2, y + 5, { align: 'center', dir: 'rtl', font: `600 10.5px ${fontFam}`, color: '#1d4ed8', maxW: CONTENT_W });
+                            y += 16;
+                        }
+                        ctx.strokeStyle = '#2563eb';
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.moveTo(PAD_X, y + 2);
+                        ctx.lineTo(PAD_X + CONTENT_W, y + 2);
+                        ctx.stroke();
+                        y += 12;
                     }
-                    return pdf.output('blob');
-                } finally {
-                    if (host.parentNode) document.body.removeChild(host);
+
+                    if (p.detailRows.length > 0 || (p.title && filteredData.length === 0)) {
+                        if (p.title) {
+                            canvasText(ctx, 'تفاصيل الحركات (الأحدث أولاً)', PAD_X + CONTENT_W, y + 8, { dir: 'rtl', font: `700 12px ${fontFam}`, color: '#334155' });
+                            y += 20;
+                        }
+                        y = drawTableHeaderBar(ctx, cols, PAD_X, y, HDR_H, fontFam);
+
+                        if (p.detailRows.length === 0) {
+                            ctx.strokeStyle = '#cbd5e1';
+                            ctx.lineWidth = 0.8;
+                            ctx.strokeRect(PAD_X, y, CONTENT_W, 28);
+                            canvasText(ctx, 'لا توجد حركات مسجلة تطابق الفلتر المحدد', PAGE_W / 2, y + 14, { align: 'center', dir: 'rtl', font: `600 11px ${fontFam}`, color: '#64748b' });
+                            y += 28;
+                        } else {
+                            p.detailRows.forEach(({ item, alt }) => {
+                                if (alt) {
+                                    ctx.fillStyle = '#f8fafc';
+                                    ctx.fillRect(PAD_X, y, CONTENT_W, ROW_H);
+                                }
+                                ctx.strokeStyle = '#cbd5e1';
+                                ctx.lineWidth = 0.6;
+                                ctx.strokeRect(PAD_X, y, CONTENT_W, ROW_H);
+
+                                let x = PAD_X;
+                                cols.forEach((c, cIdx) => {
+                                    if (cIdx > 0) {
+                                        ctx.beginPath();
+                                        ctx.moveTo(x, y);
+                                        ctx.lineTo(x, y + ROW_H);
+                                        ctx.stroke();
+                                    }
+                                    const cx = x + c.w / 2;
+                                    const cy = y + ROW_H / 2;
+                                    if (c.key === 'serial') {
+                                        canvasText(ctx, item.serialNo || '-', cx, cy, { align: 'center', dir: 'ltr', font: `700 10.5px ${fontFam}`, color: '#1e40af', maxW: c.w - 6 });
+                                    } else if (c.key === 'date') {
+                                        canvasText(ctx, item.date || '-', cx, cy, { align: 'center', dir: 'ltr', font: `600 10px ${fontFam}`, color: '#334155', maxW: c.w - 6 });
+                                    } else if (c.key === 'benf') {
+                                        canvasText(ctx, item.beneficiary || '', cx, cy, { align: 'center', dir: 'rtl', font: `600 10px ${fontFam}`, color: '#1e293b', maxW: c.w - 8 });
+                                    } else if (c.key === 'type') {
+                                        const fc = FUEL_COLORS[getFuelCategory(item.type)];
+                                        canvasText(ctx, item.type || '', cx, cy, { align: 'center', dir: 'rtl', font: `600 10px ${fontFam}`, color: fc.color, maxW: c.w - 8 });
+                                    } else if (c.key === 'trucks') {
+                                        canvasNumUnit(ctx, formatNumber(item.trucks || 1), 'شاحنة', cx, cy, `600 10px ${fontFam}`, '#1e293b', `400 9.5px ${fontFam}`, '#64748b', 3);
+                                    } else if (c.key === 'qty') {
+                                        const u = item.unit || getExpectedUnitForType(item.type);
+                                        const isGasBad = isGasType(item.type) && u !== 'طن';
+                                        canvasNumUnit(ctx, formatNumber(item.quantity), u, cx, cy, `700 10.5px ${fontFam}`, '#0f172a', `600 9.5px ${fontFam}`, isGasBad ? '#d97706' : '#64748b', 3);
+                                    } else if (c.key === 'notes') {
+                                        canvasText(ctx, item.notes || '-', cx, cy, { align: 'center', dir: 'rtl', font: `400 9.2px ${fontFam}`, color: '#475569', maxW: c.w - 8 });
+                                    }
+                                    x += c.w;
+                                });
+                                y += ROW_H;
+                            });
+                        }
+                    }
+
+                    if (p.drawBenf) {
+                        y += 14;
+                        canvasText(ctx, '1. تجميع الكميات وعدد الشاحنات حسب الجهة المستفيدة', PAD_X + CONTENT_W, y + 7, { dir: 'rtl', font: `700 12px ${fontFam}`, color: '#065f46' });
+                        y += 18;
+                        const bCols = [
+                            { title: 'إجمالي الكمية',    w: 150 },
+                            { title: 'إجمالي الشاحنات', w: 120 },
+                            { title: 'عدد الحركات',      w: 88 },
+                            { title: 'الصنف',            w: 132 },
+                            { title: 'الجهة المستفيدة', w: 182 }
+                        ];
+                        let bx = PAD_X;
+                        ctx.fillStyle = '#ecfdf5';
+                        ctx.fillRect(PAD_X, y, CONTENT_W, 24);
+                        ctx.strokeStyle = '#94a3b8';
+                        ctx.lineWidth = 0.8;
+                        ctx.strokeRect(PAD_X, y, CONTENT_W, 24);
+                        bCols.forEach((c, ci) => {
+                            if (ci > 0) { ctx.beginPath(); ctx.moveTo(bx, y); ctx.lineTo(bx, y + 24); ctx.stroke(); }
+                            canvasText(ctx, c.title, bx + c.w / 2, y + 12, { align: 'center', dir: 'rtl', font: `700 10px ${fontFam}`, color: '#065f46' });
+                            bx += c.w;
+                        });
+                        y += 24;
+
+                        let prevB = null, gIdx = -1;
+                        if (benfRows.length === 0) {
+                            ctx.strokeRect(PAD_X, y, CONTENT_W, 22);
+                            canvasText(ctx, 'لا توجد بيانات', PAGE_W / 2, y + 11, { align: 'center', font: `600 10px ${fontFam}`, color: '#64748b' });
+                            y += 22;
+                        } else {
+                            benfRows.forEach(r => {
+                                const isNew = r.beneficiary !== prevB;
+                                if (isNew) { gIdx++; prevB = r.beneficiary; }
+                                if (gIdx % 2 === 1) { ctx.fillStyle = '#f0fdf4'; ctx.fillRect(PAD_X, y, CONTENT_W, 21); }
+                                ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 0.6;
+                                ctx.strokeRect(PAD_X, y, CONTENT_W, 21);
+                                if (isNew && gIdx > 0) {
+                                    ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.4;
+                                    ctx.beginPath(); ctx.moveTo(PAD_X, y); ctx.lineTo(PAD_X + CONTENT_W, y); ctx.stroke();
+                                }
+                                let rx = PAD_X;
+                                const unit = getExpectedUnitForType(r.type);
+                                const fc = FUEL_COLORS[getFuelCategory(r.type)];
+                                bCols.forEach((c, ci) => {
+                                    if (ci > 0) { ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(rx, y); ctx.lineTo(rx, y + 21); ctx.stroke(); }
+                                    const cx = rx + c.w / 2, cy = y + 10.5;
+                                    if (ci === 0) canvasNumUnit(ctx, formatNumber(r.qty), unit, cx, cy, `700 10px ${fontFam}`, '#047857', `500 9px ${fontFam}`, '#64748b', 3);
+                                    else if (ci === 1) canvasNumUnit(ctx, formatNumber(r.trucks), 'شاحنة', cx, cy, `600 10px ${fontFam}`, '#1e293b', `400 9px ${fontFam}`, '#64748b', 3);
+                                    else if (ci === 2) canvasText(ctx, formatNumber(r.count), cx, cy, { align: 'center', dir: 'ltr', font: `600 10px ${fontFam}`, color: '#334155' });
+                                    else if (ci === 3) canvasText(ctx, r.type, cx, cy, { align: 'center', dir: 'rtl', font: `600 10px ${fontFam}`, color: fc.color, maxW: c.w - 8 });
+                                    else canvasText(ctx, r.beneficiary, cx, cy, { align: 'center', dir: 'rtl', font: `700 10px ${fontFam}`, color: '#1e293b', maxW: c.w - 8 });
+                                    rx += c.w;
+                                });
+                                y += 21;
+                            });
+                        }
+                    }
+
+                    if (p.drawGrand) {
+                        y += 14;
+                        canvasText(ctx, `${showBenfSummary ? '2. ' : ''}الإجمالي الكلي حسب النوع (الصنف)`, PAD_X + CONTENT_W, y + 7, { dir: 'rtl', font: `700 12px ${fontFam}`, color: '#1e3a8a' });
+                        y += 18;
+                        const gCols = [
+                            { title: 'إجمالي الكمية',    w: 224 },
+                            { title: 'إجمالي الشاحنات', w: 224 },
+                            { title: 'الصنف',            w: 224 }
+                        ];
+                        y = drawTableHeaderBar(ctx, gCols, PAD_X, y, 24, fontFam);
+                        if (grandRows.length === 0) {
+                            ctx.strokeRect(PAD_X, y, CONTENT_W, 22);
+                            canvasText(ctx, 'لا توجد حركات مسجلة لهذه الفترة', PAGE_W / 2, y + 11, { align: 'center', font: `600 10px ${fontFam}`, color: '#64748b' });
+                            y += 22;
+                        } else {
+                            grandRows.forEach(([type, dataObj]) => {
+                                ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 0.7;
+                                ctx.strokeRect(PAD_X, y, CONTENT_W, 22);
+                                ctx.beginPath(); ctx.moveTo(PAD_X + 224, y); ctx.lineTo(PAD_X + 224, y + 22); ctx.stroke();
+                                ctx.beginPath(); ctx.moveTo(PAD_X + 448, y); ctx.lineTo(PAD_X + 448, y + 22); ctx.stroke();
+                                const fc = FUEL_COLORS[getFuelCategory(type)];
+                                canvasNumUnit(ctx, formatNumber(dataObj.qty), getExpectedUnitForType(type), PAD_X + 112, y + 11, `700 11px ${fontFam}`, fc.color, `600 9.5px ${fontFam}`, '#64748b', 4);
+                                canvasNumUnit(ctx, formatNumber(dataObj.trucks), 'شاحنة', PAD_X + 336, y + 11, `700 10.5px ${fontFam}`, '#334155', `500 9.5px ${fontFam}`, '#64748b', 4);
+                                canvasText(ctx, type, PAD_X + 560, y + 11, { align: 'center', dir: 'rtl', font: `700 10.5px ${fontFam}`, color: fc.color });
+                                y += 22;
+                            });
+                        }
+                    }
+
+                    if (p.drawCmp && cmpData) {
+                        y += 14;
+                        canvasText(ctx, `${showBenfSummary ? '3.' : '2.'} مقارنة بالفترة السابقة — ${cmpData.label}`, PAD_X + CONTENT_W, y + 7, { dir: 'rtl', font: `700 11px ${fontFam}`, color: '#92400e', maxW: CONTENT_W });
+                        y += 18;
+                        const cCols = [
+                            { title: 'التغيير %',      w: 100 },
+                            { title: 'الفرق',          w: 140 },
+                            { title: 'الفترة الحالية', w: 140 },
+                            { title: 'الفترة السابقة', w: 140 },
+                            { title: 'الصنف',          w: 152 }
+                        ];
+                        let cx0 = PAD_X;
+                        ctx.fillStyle = '#fffbeb'; ctx.fillRect(PAD_X, y, CONTENT_W, 24);
+                        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 0.8; ctx.strokeRect(PAD_X, y, CONTENT_W, 24);
+                        cCols.forEach((c, ci) => {
+                            if (ci > 0) { ctx.beginPath(); ctx.moveTo(cx0, y); ctx.lineTo(cx0, y + 24); ctx.stroke(); }
+                            canvasText(ctx, c.title, cx0 + c.w / 2, y + 12, { align: 'center', dir: 'rtl', font: `700 10px ${fontFam}`, color: '#92400e' });
+                            cx0 += c.w;
+                        });
+                        y += 24;
+                        cmpData.rows.forEach(r => {
+                            ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 0.6; ctx.strokeRect(PAD_X, y, CONTENT_W, 21);
+                            const col = r.diff > 0 ? '#059669' : (r.diff < 0 ? '#dc2626' : '#334155');
+                            const sign = r.diff > 0 ? '+' : '';
+                            const pctTxt = r.pct === null ? (r.cur > 0 ? 'جديد' : '0%') : `${r.diff > 0 ? '▲ +' : (r.diff < 0 ? '▼ ' : '')}${toEnglishDigits(r.pct.toFixed(1))}%`;
+                            let rx = PAD_X;
+                            cCols.forEach((c, ci) => {
+                                if (ci > 0) { ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(rx, y); ctx.lineTo(rx, y + 21); ctx.stroke(); }
+                                const mcx = rx + c.w / 2, mcy = y + 10.5;
+                                if (ci === 0) canvasText(ctx, pctTxt, mcx, mcy, { align: 'center', dir: 'ltr', font: `700 10px ${fontFam}`, color: col });
+                                else if (ci === 1) canvasNumUnit(ctx, `${sign}${formatNumber(r.diff)}`, r.unit, mcx, mcy, `700 10px ${fontFam}`, col, `500 9px ${fontFam}`, '#64748b', 3);
+                                else if (ci === 2) canvasNumUnit(ctx, formatNumber(r.cur), r.unit, mcx, mcy, `700 10px ${fontFam}`, '#0f172a', `500 9px ${fontFam}`, '#64748b', 3);
+                                else if (ci === 3) canvasNumUnit(ctx, formatNumber(r.prev), r.unit, mcx, mcy, `500 10px ${fontFam}`, '#475569', `500 9px ${fontFam}`, '#64748b', 3);
+                                else canvasText(ctx, r.type, mcx, mcy, { align: 'center', dir: 'rtl', font: `700 10px ${fontFam}`, color: FUEL_COLORS[getFuelCategory(r.type)].color });
+                                rx += c.w;
+                            });
+                            y += 21;
+                        });
+                    }
+
+                    // رسم المؤشرات والرسومات البيانية ودليل الألوان بعد الجداول وقبل التذييل
+                    if (p.drawDash && metricsForPdf) {
+                        y = drawDashboardOnCanvas(ctx, metricsForPdf, y, PAD_X, CONTENT_W, fontFam);
+                    }
+
+                    if (p.drawFooter) {
+                        y += 14;
+                        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 0.8;
+                        ctx.beginPath(); ctx.moveTo(PAD_X, y); ctx.lineTo(PAD_X + CONTENT_W, y); ctx.stroke();
+                        canvasText(ctx, footerUserText, PAD_X + CONTENT_W, y + 14, { dir: 'rtl', font: `700 10px ${fontFam}`, color: '#475569', maxW: 320 });
+                        canvasText(ctx, footerTimeText.replace(/(\d{4}-\d{2}-\d{2})/g, '\u2066$1\u2069'), PAD_X, y + 14, { align: 'left', dir: 'rtl', font: `700 10px ${fontFam}`, color: '#475569', maxW: 340 });
+                    }
+
+                    ctx.save();
+                    ctx.setLineDash([3, 3]);
+                    ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 0.8;
+                    ctx.beginPath(); ctx.moveTo(PAD_X, 990); ctx.lineTo(PAD_X + CONTENT_W, 990); ctx.stroke();
+                    ctx.restore();
+                    canvasText(ctx, `صفحة ${pIdx + 1} من ${totalPages}`, PAD_X, 1003, { align: 'left', dir: 'rtl', font: `600 9.5px ${fontFam}`, color: '#64748b' });
+
+                    const imgData = canvas.toDataURL('image/jpeg', qCfg.jpegQuality);
+                    if (pIdx > 0) pdf.addPage('a4', 'portrait');
+                    pdf.addImage(imgData, 'JPEG', 6, 6, 198, 285, undefined, 'FAST');
                 }
+
+                canvas.width = 0; canvas.height = 0;
+                return pdf.output('blob');
             } finally {
                 overlay.classList.add('hidden');
             }
