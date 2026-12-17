@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' blob: https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://www.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://*.firebasedatabase.app https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' blob: https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://www.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self' blob:; frame-src 'self' blob: data: https://*.firebasedatabase.app https://*.firebaseio.com; object-src 'none'; base-uri 'self'; form-action 'self';">
     <meta name="theme-color" content="#1d4ed8">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -829,6 +829,12 @@
 
         window.fbDb = db;
         window.fbAuth = auth;
+        window.fbDbUrl = firebaseConfig.databaseURL.replace(/\/+$/, '');
+        window.fbGetIdToken = async function(forceRefresh = false) {
+            const u = auth.currentUser;
+            if (!u) return null;
+            return await u.getIdToken(forceRefresh);
+        };
         window.fbRef = ref;
         window.fbSet = set;
         window.fbGet = get;
@@ -1520,7 +1526,10 @@
                             <option value="admin">مدير نظام</option>
                         </select>
                     </div>
-                    <button type="button" id="addUserBtn" onclick="addUser()" class="btn btn-primary btn-block mb-3">إضافة مستخدم آمن</button>
+                    <div class="flex flex-wrap gap-2 mb-3">
+                        <button type="button" id="addUserBtn" onclick="addUser()" class="btn btn-primary flex-1">إضافة مستخدم آمن</button>
+                        <button type="button" id="repairUserBtn" onclick="repairExistingUserProfile()" class="btn btn-amber" title="إذا كان الحساب موجوداً في Firebase Auth وظهرت له رسالة لا يوجد ملف صلاحيات">🔧 ربط / إصلاح حساب</button>
+                    </div>
 
                     <div class="overflow-x-auto">
                         <table class="data-table">
@@ -2339,21 +2348,112 @@
             }
         }
 
-        async function getCloudData(path, timeoutMs = 9000) {
-            if (!window.fbDb) return { ok: false, exists: false, data: null, raw: null };
+        // قراءة مباشرة عبر HTTPS REST API الموثّق بـ ID Token (أسرع وأكثر ثباتاً من WebSocket على الإنترنت الضعيف)
+        async function fetchCloudRest(path, timeoutMs = 12000) {
+            if (!window.fbDbUrl || typeof window.fbGetIdToken !== 'function') {
+                return { ok: false, exists: false, data: null, raw: null, reason: 'no_auth' };
+            }
+            const token = await promiseWithTimeout(window.fbGetIdToken(false), Math.min(8000, timeoutMs));
+            if (!token) return { ok: false, exists: false, data: null, raw: null, reason: 'no_auth' };
+            const cleanPath = String(path || '').replace(/^\/+|\/+$/g, '');
+            const url = `${window.fbDbUrl}/${cleanPath}.json?auth=${encodeURIComponent(token)}`;
+            const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+            const timer = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (_) {} }, timeoutMs);
+            try {
+                const res = await fetch(url, {
+                    method: 'GET',
+                    cache: 'no-store',
+                    ...(ctrl ? { signal: ctrl.signal } : {})
+                });
+                clearTimeout(timer);
+                if (res.status === 401 || res.status === 403) {
+                    return { ok: false, exists: false, data: null, raw: null, reason: 'permission_denied', status: res.status };
+                }
+                if (!res.ok) {
+                    return { ok: false, exists: false, data: null, raw: null, reason: 'network', status: res.status };
+                }
+                const raw = await res.json();
+                if (raw === null || raw === undefined) {
+                    return { ok: true, exists: false, data: null, raw: null, reason: 'not_found' };
+                }
+                let val = raw;
+                if (val && typeof val === 'object' && !Array.isArray(val)) val = Object.values(val);
+                return { ok: true, exists: true, data: val, raw: raw, reason: 'ok' };
+            } catch (err) {
+                clearTimeout(timer);
+                const isAbort = err && (err.name === 'AbortError' || String(err.message || '').includes('TIMEOUT'));
+                return { ok: false, exists: false, data: null, raw: null, reason: isAbort ? 'timeout' : 'network', error: err };
+            }
+        }
+
+        async function getCloudData(path, timeoutMs = 12000, preferRest = false) {
+            if (!window.fbDb) return { ok: false, exists: false, data: null, raw: null, reason: 'no_db' };
+
+            // على الإنترنت الضعيف أو قبل استقرار WebSocket، نستخدم REST الموثّق أولاً (طلب HTTPS واحد خفيف)
+            if (preferRest || !isRealtimeConnected) {
+                const restRes = await fetchCloudRest(path, timeoutMs);
+                if (restRes.ok || restRes.reason === 'permission_denied') return restRes;
+            }
+
             try {
                 const snapshot = await promiseWithTimeout(
                     window.fbGet(window.fbChild(window.fbRef(window.fbDb), path)),
                     timeoutMs
                 );
-                if (!snapshot.exists()) return { ok: true, exists: false, data: null, raw: null };
+                if (!snapshot.exists()) return { ok: true, exists: false, data: null, raw: null, reason: 'not_found' };
                 const raw = snapshot.val();
                 let val = raw;
                 if (val && typeof val === 'object' && !Array.isArray(val)) val = Object.values(val);
-                return { ok: true, exists: true, data: val, raw: raw };
+                return { ok: true, exists: true, data: val, raw: raw, reason: 'ok' };
             } catch (e) {
-                return { ok: false, exists: false, data: null, raw: null, error: e };
+                const msg = String(e && (e.code || e.message || e));
+                if (msg.includes('PERMISSION_DENIED') || msg.includes('permission_denied')) {
+                    return { ok: false, exists: false, data: null, raw: null, reason: 'permission_denied', error: e };
+                }
+                // محاولة أخيرة عبر REST إذا تعثّر WebSocket
+                const fallbackRest = await fetchCloudRest(path, timeoutMs);
+                if (fallbackRest.ok || fallbackRest.reason === 'permission_denied') return fallbackRest;
+                const isTimeout = msg.includes('TIMEOUT') || fallbackRest.reason === 'timeout';
+                return { ok: false, exists: false, data: null, raw: null, reason: isTimeout ? 'timeout' : 'network', error: e };
             }
+        }
+
+        // جلب ملف صلاحيات المستخدم مع إعادة محاولة تلقائية للإنترنت الضعيف
+        async function fetchUserProfileReliable(uid) {
+            let res = await getCloudData(`userProfiles/${uid}`, 12000, true);
+            if (!res.ok && (res.reason === 'timeout' || res.reason === 'network')) {
+                await new Promise(r => setTimeout(r, 1200));
+                res = await getCloudData(`userProfiles/${uid}`, 14000, true);
+            }
+            return res;
+        }
+
+        function saveCachedProfile(profile) {
+            if (!profile || !profile.uid) return;
+            try {
+                const safe = {
+                    uid: profile.uid,
+                    id: profile.id || '',
+                    name: profile.name || '',
+                    role: profile.role || 'viewer',
+                    active: profile.active !== false
+                };
+                localStorage.setItem('fuelCachedProfile', JSON.stringify(safe));
+            } catch (_) {}
+        }
+
+        function loadCachedProfileForUid(uid) {
+            try {
+                const raw = localStorage.getItem('fuelCachedProfile');
+                if (!raw) return null;
+                const p = JSON.parse(raw);
+                if (p && p.uid === uid && p.active !== false) return p;
+            } catch (_) {}
+            return null;
+        }
+
+        function clearCachedProfile() {
+            try { localStorage.removeItem('fuelCachedProfile'); } catch (_) {}
         }
 
         async function saveCloudData(path, data) {
@@ -2515,6 +2615,7 @@
                             return;
                         }
                         const updatedProfile = { ...snapshot.val(), uid: currentUser.uid };
+                        saveCachedProfile(updatedProfile);
                         const roleChanged = updatedProfile.role !== currentUser.role;
                         currentUser = updatedProfile;
                         if (roleChanged) setupUIBasedOnRole();
@@ -2539,7 +2640,7 @@
             }
         }
 
-        // --- تهيئة الجلسة الآمنة (بدون أي كود قديم أو Anonymous) ---
+        // --- تهيئة الجلسة الآمنة مع صمود كامل ضد ضعف الإنترنت ---
         window.initSecureApp = async function() {
             try {
                 localStorage.removeItem('loggedInUser');
@@ -2554,19 +2655,58 @@
             try {
                 const fbUser = await window.waitForInitialAuth();
                 if (fbUser && !fbUser.isAnonymous) {
-                    const profRes = await getCloudData(`userProfiles/${fbUser.uid}`);
+                    const cachedProf = loadCachedProfileForUid(fbUser.uid);
+                    // إذا كان لديه ملف محفوظ محلياً من جلسة سابقة، افتح التطبيق فوراً وحدّث الصلاحيات في الخلفية
+                    if (cachedProf) {
+                        currentUser = cachedProf;
+                        attachRealtimeListeners();
+                        enterAuthenticatedApp();
+                        window.setSyncStatus('syncing', 'جاري التحقق والمزامنة...');
+                        fetchUserProfileReliable(fbUser.uid).then(async (profRes) => {
+                            if (profRes.ok && profRes.exists && profRes.raw) {
+                                if (profRes.raw.active === false) {
+                                    alert('تم تعطيل صلاحية حسابك من قبل مدير النظام.');
+                                    await logout();
+                                    return;
+                                }
+                                const updated = { ...profRes.raw, uid: fbUser.uid };
+                                saveCachedProfile(updated);
+                                const roleChanged = updated.role !== currentUser.role;
+                                currentUser = updated;
+                                document.getElementById('userNameDisplay').innerText = `مرحباً: ${currentUser.name}`;
+                                if (roleChanged) setupUIBasedOnRole();
+                                if (!hasInitialFuelSync) await loadCloudToLocal();
+                            } else if (profRes.ok && !profRes.exists) {
+                                clearCachedProfile();
+                                await logout();
+                                showToast('لم يعد لهذا الحساب ملف صلاحيات في قاعدة البيانات', 'error');
+                            }
+                        });
+                        return;
+                    }
+
+                    window.setSyncStatus('syncing', 'جاري استعادة الجلسة...');
+                    const profRes = await fetchUserProfileReliable(fbUser.uid);
                     if (profRes.ok && profRes.exists && profRes.raw && profRes.raw.active !== false) {
                         currentUser = { ...profRes.raw, uid: fbUser.uid };
+                        saveCachedProfile(currentUser);
                         const hasCachedFuel = Boolean(localStorage.getItem('fuelData'));
                         attachRealtimeListeners();
                         if (!hasCachedFuel) {
                             window.setSyncStatus('syncing', 'جاري جلب البيانات...');
-                            await waitForInitialFuelSync(6000);
+                            const synced = await loadCloudToLocal();
+                            if (!synced) await waitForInitialFuelSync(5000);
                         }
                         enterAuthenticatedApp();
                         return;
-                    } else {
+                    } else if (profRes.ok && (!profRes.exists || profRes.raw.active === false)) {
+                        clearCachedProfile();
                         await window.fbSignOut();
+                    } else {
+                        // فشل بسبب ضعف الإنترنت — لا نسجّل الخروج قسراً، نعرض تنبيهاً واضحاً
+                        window.setSyncStatus('error', 'اتصال ضعيف — أعد المحاولة');
+                        showToast('الاتصال بقاعدة البيانات ضعيف حالياً — أعد المحاولة بعد لحظات', 'warn');
+                        return;
                     }
                 }
             } catch (err) {
@@ -2593,32 +2733,80 @@
             resetIdleTimer();
         }
 
+        async function signInWithRetry(email, pass) {
+            try {
+                return await window.fbSignInEmail(email, pass);
+            } catch (err) {
+                if (err && err.code === 'auth/network-request-failed') {
+                    await new Promise(r => setTimeout(r, 1500));
+                    return await window.fbSignInEmail(email, pass);
+                }
+                throw err;
+            }
+        }
+
         async function login() {
             const id = toEnglishDigits(document.getElementById('loginId').value.trim());
             const pass = document.getElementById('loginPass').value;
             if (!id || !pass) return showToast('أدخل رقم الهوية وكلمة المرور', 'error');
 
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                return showToast('لا يوجد اتصال بالإنترنت — أطفئ وضع الطيران وتأكد من الشبكة', 'error');
+            }
+
             const btn = document.getElementById('loginBtn');
             btn.disabled = true;
             btn.textContent = 'جاري التحقق الآمن...';
             try {
-                const cred = await window.fbSignInEmail(idToAuthEmail(id), pass);
+                const cred = await signInWithRetry(idToAuthEmail(id), pass);
                 const uid = cred.user.uid;
-                const profRes = await getCloudData(`userProfiles/${uid}`);
-                if (!profRes.ok || !profRes.exists || !profRes.raw) {
-                    await window.fbSignOut();
-                    return showToast('لا يوجد ملف صلاحيات لهذا الحساب', 'error');
+                btn.textContent = 'جاري جلب الصلاحيات...';
+
+                const profRes = await fetchUserProfileReliable(uid);
+                if (!profRes.ok) {
+                    // تمييز دقيق بين فشل الشبكة/المهلة وبين رفض الصلاحية (لا نُظهر أبداً "لا يوجد ملف صلاحيات" عند ضعف النت!)
+                    if (profRes.reason === 'permission_denied') {
+                        await window.fbSignOut();
+                        return showToast('تم رفض قراءة الصلاحيات من الخادم — تأكد من نشر قواعد Firebase', 'error');
+                    }
+                    // إذا كان لديه ملف محفوظ محلياً لنفس الـ UID ندخله به مع مزامنة خلفية
+                    const cachedProf = loadCachedProfileForUid(uid);
+                    if (cachedProf) {
+                        currentUser = cachedProf;
+                        attachRealtimeListeners();
+                        enterAuthenticatedApp();
+                        showToast('تم الدخول بالنسخة المحلية — جاري استكمال المزامنة', 'info');
+                        return;
+                    }
+                    return showToast('الإنترنت ضعيف وتعذر الوصول لقاعدة البيانات — أعد الضغط على «دخول» بعد لحظات', 'warn');
                 }
+
+                if (!profRes.exists || !profRes.raw) {
+                    await window.fbSignOut();
+                    clearCachedProfile();
+                    alert(`تم التحقق من كلمة المرور بنجاح، لكن هذا الحساب غير مربوط بملف صلاحيات في قاعدة البيانات.
+
+أرسل للمدير رقم الهوية (${id}) ليضغط على «ربط / إصلاح حساب موجود» من الإعدادات.
+معرّف الحساب (UID): ${uid}`);
+                    return showToast('الحساب غير مربوط بملف صلاحيات — راجع المدير', 'error');
+                }
+
                 if (profRes.raw.active === false) {
                     await window.fbSignOut();
+                    clearCachedProfile();
                     return showToast('هذا الحساب معطّل من قبل مدير النظام', 'error');
                 }
+
                 currentUser = { ...profRes.raw, uid };
+                saveCachedProfile(currentUser);
                 const hasCachedFuel = Boolean(localStorage.getItem('fuelData'));
                 attachRealtimeListeners();
                 if (!hasCachedFuel) {
+                    btn.textContent = 'جاري تحميل البيانات...';
                     window.setSyncStatus('syncing', 'جاري جلب البيانات...');
-                    await waitForInitialFuelSync(6000);
+                    // جلب سريع عبر REST عند الحاجة حتى لا ينتظر الهاتف WebSocket طويلاً
+                    const synced = await loadCloudToLocal();
+                    if (!synced) await waitForInitialFuelSync(5000);
                 }
                 enterAuthenticatedApp();
                 showToast(`أهلاً بك، ${currentUser.name}`);
@@ -2628,7 +2816,7 @@
                 if (code === 'auth/too-many-requests') {
                     showToast('محاولات كثيرة — انتظر قليلاً ثم أعد المحاولة', 'error');
                 } else if (code === 'auth/network-request-failed') {
-                    showToast('تعذر الاتصال بالإنترنت، تحقق من الشبكة', 'error');
+                    showToast('تعذر الاتصال بخادم الدخول — تأكد من الشبكة وأطفئ وضع الطيران ثم أعد المحاولة', 'error');
                 } else {
                     showToast('بيانات الدخول غير صحيحة!', 'error');
                 }
@@ -2643,6 +2831,7 @@
             detachRealtimeListeners();
             currentUser = null;
             cachedUserProfiles = [];
+            clearCachedProfile();
             try { await window.fbSignOut(); } catch (_) {}
 
             ['input-tab', 'report-tab', 'audit-tab', 'settings-tab'].forEach(id => {
@@ -2810,6 +2999,63 @@
             } finally {
                 btn.disabled = false;
                 btn.textContent = 'إضافة مستخدم آمن';
+            }
+        }
+
+        // أداة المدير لربط أو إصلاح ملف صلاحيات أي حساب موجود في Firebase Auth (مثل 802838904) بضغطة واحدة
+        async function repairExistingUserProfile() {
+            const id = toEnglishDigits(document.getElementById('newUserId').value.trim());
+            const name = document.getElementById('newUserName').value.trim();
+            const pass = document.getElementById('newUserPass').value;
+            const role = document.getElementById('newUserRole').value;
+            if (!id || !name || !pass) {
+                return showToast('أدخل رقم الهوية والاسم وكلمة المرور الحالية للحساب المراد ربطه وإصلاحه', 'warn');
+            }
+            if (pass.length < 6) return showToast('كلمة المرور يجب أن تكون 6 خانات على الأقل', 'error');
+
+            const btn = document.getElementById('repairUserBtn');
+            btn.disabled = true;
+            btn.textContent = 'جاري فحص وربط الحساب...';
+            try {
+                const email = idToAuthEmail(id);
+                const res = await window.fbAdminProvisionUser(email, pass);
+                const updates = {
+                    [`userProfiles/${res.uid}`]: {
+                        uid: res.uid,
+                        id,
+                        name,
+                        role,
+                        active: true,
+                        email,
+                        repairedAt: formatDateTimeEn()
+                    }
+                };
+                // حذف أي سجل قديم لنفس رقم الهوية كان مربوطاً بـ UID مختلف خاطئ
+                cachedUserProfiles.forEach(u => {
+                    if (u && u.uid && u.uid !== res.uid && toEnglishDigits(String(u.id)) === id) {
+                        updates[`userProfiles/${u.uid}`] = null;
+                    }
+                });
+                const saved = await atomicCloudUpdate(updates);
+                if (saved) {
+                    document.getElementById('newUserId').value = '';
+                    document.getElementById('newUserName').value = '';
+                    document.getElementById('newUserPass').value = '';
+                    await loadCloudToLocal();
+                    renderUsersTable();
+                    showToast(`تم ربط وإصلاح ملف صلاحيات "${name}" (${id}) بنجاح!`);
+                }
+            } catch (err) {
+                console.error(err);
+                const code = err && err.code ? err.code : '';
+                if (code === 'auth/invalid-credential' || code === 'auth/wrong-password') {
+                    alert('كلمة المرور المدخلة لا تطابق كلمة المرور الحالية لهذا الحساب في Firebase Auth. أدخل كلمة المرور الصحيحة للحساب أو أعد تعيينها من Firebase Console.');
+                } else {
+                    alert('تعذر ربط الحساب: ' + code);
+                }
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🔧 ربط / إصلاح حساب';
             }
         }
 
