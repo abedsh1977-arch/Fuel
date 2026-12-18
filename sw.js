@@ -1,11 +1,13 @@
-const APP_CACHE = 'fuel-app-pwa-v17';
+const APP_CACHE = 'fuel-app-pwa-v18';
 const CDN_CACHE = 'fuel-app-cdn-v4';
 const CORE_ASSETS = [
     './',
     './index.html',
     './manifest.json',
     './icon-192.png',
-    './icon-512.png'
+    './icon-512.png',
+    './icon-maskable-192.png',
+    './icon-maskable-512.png'
 ];
 
 const STATIC_CDN_HOSTS = new Set([

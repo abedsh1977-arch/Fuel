@@ -1,0 +1,53 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "userProfiles": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('userProfiles').child(auth.uid).child('active').val() == true && root.child('userProfiles').child(auth.uid).child('role').val() == 'admin'",
+      ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('userProfiles').child(auth.uid).child('active').val() == true && root.child('userProfiles').child(auth.uid).child('role').val() == 'admin'",
+      "$uid": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && (auth.uid == $uid || (auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('userProfiles').child(auth.uid).child('active').val() == true && root.child('userProfiles').child(auth.uid).child('role').val() == 'admin'))",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('userProfiles').child(auth.uid).child('active').val() == true && root.child('userProfiles').child(auth.uid).child('role').val() == 'admin'"
+      }
+    },
+    "fuelData": {
+      ".indexOn": [
+        "date",
+        "serialNo"
+      ],
+      ".read": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('userProfiles').child(auth.uid).child('active').val() == true",
+      ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('userProfiles').child(auth.uid).child('active').val() == true && root.child('userProfiles').child(auth.uid).child('role').val() == 'admin'",
+      "$txnKey": {
+        ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('userProfiles').child(auth.uid).child('active').val() == true && root.child('userProfiles').child(auth.uid).child('role').val() == 'admin' || (auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('userProfiles').child(auth.uid).child('active').val() == true && root.child('userProfiles').child(auth.uid).child('role').val() == 'entry' && !data.exists() && newData.child('isDeleted').val() == false && (!newData.child('addedByUid').exists() || newData.child('addedByUid').val() == auth.uid))",
+        ".validate": "newData.hasChildren(['id', 'date', 'beneficiary', 'type', 'quantity']) && newData.child('quantity').isNumber() && newData.child('quantity').val() > 0 && newData.child('date').isString() && newData.child('date').val().matches(/^\\d{4}-\\d{2}-\\d{2}$/) && newData.child('beneficiary').isString() && newData.child('beneficiary').val().length > 0 && newData.child('type').isString() && newData.child('type').val().length > 0 && (!newData.child('trucks').exists() || (newData.child('trucks').isNumber() && newData.child('trucks').val() >= 1)) && (!newData.child('serialNo').exists() || (newData.child('serialNo').isNumber() && newData.child('serialNo').val() > 0)) && (!newData.child('unit').exists() || (newData.child('unit').isString() && (newData.child('unit').val() == 'لتر' || newData.child('unit').val() == 'طن' || newData.child('unit').val() == 'كوب'))) && (!newData.child('notes').exists() || (newData.child('notes').isString() && newData.child('notes').val().length <= 200)) && (!newData.child('addedByUid').exists() || newData.child('addedByUid').val() == auth.uid || root.child('userProfiles').child(auth.uid).child('role').val() == 'admin')"
+      }
+    },
+    "usedSerials": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('userProfiles').child(auth.uid).child('active').val() == true",
+      ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('userProfiles').child(auth.uid).child('active').val() == true && root.child('userProfiles').child(auth.uid).child('role').val() == 'admin'",
+      "$serial": {
+        ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('userProfiles').child(auth.uid).child('active').val() == true && root.child('userProfiles').child(auth.uid).child('role').val() == 'admin' || (auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('userProfiles').child(auth.uid).child('active').val() == true && root.child('userProfiles').child(auth.uid).child('role').val() == 'entry' && !data.exists())",
+        ".validate": "newData.isString() && newData.val().length > 0"
+      }
+    },
+    "counters": {
+      "lastSerial": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('userProfiles').child(auth.uid).child('active').val() == true",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('userProfiles').child(auth.uid).child('active').val() == true && root.child('userProfiles').child(auth.uid).child('role').val() == 'admin' || (auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('userProfiles').child(auth.uid).child('active').val() == true && root.child('userProfiles').child(auth.uid).child('role').val() == 'entry')",
+        ".validate": "newData.isNumber() && newData.val() >= 0 && (!data.exists() || newData.val() >= data.val() || root.child('userProfiles').child(auth.uid).child('role').val() == 'admin')"
+      }
+    },
+    "beneficiaries": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('userProfiles').child(auth.uid).child('active').val() == true",
+      ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('userProfiles').child(auth.uid).child('active').val() == true && root.child('userProfiles').child(auth.uid).child('role').val() == 'admin'"
+    },
+    "fuelTypes": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('userProfiles').child(auth.uid).child('active').val() == true",
+      ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('userProfiles').child(auth.uid).child('active').val() == true && root.child('userProfiles').child(auth.uid).child('role').val() == 'admin'"
+    },
+    "appUsers": {
+      ".read": false,
+      ".write": false
+    }
+  }
+}

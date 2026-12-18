@@ -1199,7 +1199,7 @@ startApp();
 <h1 class="truncate" style="line-height:1.15;">
 <span class="brand-title-short">المحروقات</span>
 <span class="brand-title-full">إدارة المحروقات (سحابي)</span>
-<span class="ver-pill en-num">v17</span>
+<span class="ver-pill en-num">v18</span>
 </h1>
 <div id="syncStatusText" class="sync-status-text">جاري التحقق...</div>
 </div>
@@ -1531,7 +1531,7 @@ startApp();
 <button type="button" onclick="exportCSV()" class="btn btn-teal btn-sm">CSV فوري</button>
 <button type="button" onclick="copyWhatsappSummary()" class="btn btn-emerald btn-sm">💬 ملخص واتساب</button>
 <button type="button" onclick="copyDailyHandoverWhatsapp()" class="btn btn-indigo btn-sm">📋 إغلاق اليوم</button>
-<button type="button" onclick="window.print()" class="btn btn-primary btn-sm">🖨️ طباعة / PDF فوري</button>
+<button type="button" onclick="printReportNow()" class="btn btn-primary btn-sm">🖨️ طباعة / PDF فوري</button>
 </div>
 </div>
 <!-- التقرير الرسمي المخصص للعرض والطباعة -->
@@ -1854,7 +1854,7 @@ let deferredPwaPrompt = null;
 let currentClientTxnId = '';
 let idleTimer = null;
 let lastIdleResetAt = 0;
-const APP_VERSION = 'v17';
+const APP_VERSION = 'v18';
 // حالة إعادة التسمية الجماعية
 let renameCtx = null;
 // حالة معاينة تسوية الأرقام التسلسلية
@@ -6195,12 +6195,59 @@ else if (endDate) periodStr = `حتى_${endDate}`;
 return toEnglishDigits(`تقرير_كميات_${periodStr}`);
 }
 function formatFileSizeKb(bytes) { return `${formatNumber(Math.max(1, Math.round(bytes / 1024)))} KB`; }
+function isAndroidNativeApp() {
+return Boolean(typeof window !== 'undefined' && window.AndroidFuelBridge && typeof window.AndroidFuelBridge.saveBase64File === 'function');
+}
+function sendBlobToAndroidBridge(blob, filename, mimeType, openShare) {
+return new Promise((resolve, reject) => {
+try {
+const reader = new FileReader();
+reader.onloadend = () => {
+const res = String(reader.result || '');
+const commaIdx = res.indexOf(',');
+const b64 = commaIdx >= 0 ? res.slice(commaIdx + 1) : res;
+window.AndroidFuelBridge.saveBase64File(b64, filename, mimeType || blob.type || 'application/octet-stream', Boolean(openShare));
+resolve(true);
+};
+reader.onerror = () => reject(new Error('BLOB_READ_FAILED'));
+reader.readAsDataURL(blob);
+} catch (err) { reject(err); }
+});
+}
 function downloadBlobFallback(blob, filename) {
+if (isAndroidNativeApp()) {
+sendBlobToAndroidBridge(blob, filename, blob.type || 'application/octet-stream', false).catch(() => {});
+return;
+}
 const blobUrl = URL.createObjectURL(blob);
 const a = document.createElement('a');
 a.href = blobUrl; a.download = filename;
 document.body.appendChild(a); a.click(); document.body.removeChild(a);
 setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+}
+function printReportNow() {
+if (activeTabId === 'report-tab') {
+try { renderPrintDashboardMirror(getFilteredReportData()); } catch (_) {}
+}
+if (typeof window !== 'undefined' && window.AndroidFuelBridge && typeof window.AndroidFuelBridge.printPage === 'function') {
+window.AndroidFuelBridge.printPage();
+return;
+}
+window.print();
+}
+async function copyTextSafe(text) {
+if (typeof window !== 'undefined' && window.AndroidFuelBridge && typeof window.AndroidFuelBridge.copyText === 'function') {
+window.AndroidFuelBridge.copyText(text);
+return;
+}
+if (navigator.clipboard && navigator.clipboard.writeText) {
+await navigator.clipboard.writeText(text);
+return;
+}
+const ta = document.createElement('textarea');
+ta.value = text;
+ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0;';
+document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
 }
 // --- تصدير CSV فوري ---
 function csvEscape(val) {
@@ -6329,14 +6376,7 @@ lines.push('');
 lines.push(`بواسطة: ${currentUser ? currentUser.name : '-'} | ${formatTimeShortEn()}`);
 const text = toEnglishDigits(lines.join('\n'));
 try {
-if (navigator.clipboard && navigator.clipboard.writeText) {
-await navigator.clipboard.writeText(text);
-} else {
-const ta = document.createElement('textarea');
-ta.value = text;
-ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0;';
-document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
-}
+await copyTextSafe(text);
 showToast(`تم نسخ إغلاق اليوم (${formatNumber(rows.length)} حركات) — الصقه في واتساب`);
 } catch (_) {
 alert(text);
@@ -6383,7 +6423,7 @@ const storageDesc = storageEngineMode.startsWith('IndexedDB')
 ? `${storageEngineMode} (${formatNumber(estimatedIdbKb)} KB) + LS (${formatNumber(estimateLocalStorageKb())} KB)`
 : `${storageEngineMode} (${formatNumber(estimateLocalStorageKb())} KB)`;
 const items = [
-{ lbl: 'إصدار التطبيق والوضع', val: `${APP_VERSION} • ${isStandalone ? 'تطبيق مثبّت (PWA)' : 'متصفح ويب'}` },
+{ lbl: 'إصدار التطبيق والوضع', val: `${APP_VERSION} • ${isAndroidNativeApp() ? 'تطبيق أندرويد مستقل (APK)' : (isStandalone ? 'تطبيق مثبّت (PWA)' : 'متصفح ويب')}` },
 { lbl: 'الرابط النشط', val: `${location.host || location.origin} (${hostStatus})` },
 { lbl: 'محرك المزامنة والنطاق', val: `Delta Sync تفاضلي (${formatNumber(deltaEventsCount)} تحديث) • ${scopeDesc}` },
 { lbl: 'حالة الشبكة والسحابة', val: `${isOnline ? 'إنترنت متصل' : 'منقطع'} • ${isRealtimeConnected ? 'ربط لحظي ✓' : 'مسار REST الاحتياطي'}` },
@@ -6443,14 +6483,7 @@ lines.push('');
 lines.push(`تاريخ الاستخراج: ${formatDateTimeEn()}`);
 const text = toEnglishDigits(lines.join('\n'));
 try {
-if (navigator.clipboard && navigator.clipboard.writeText) {
-await navigator.clipboard.writeText(text);
-} else {
-const ta = document.createElement('textarea');
-ta.value = text;
-ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0;';
-document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
-}
+await copyTextSafe(text);
 showToast('تم نسخ ملخص واتساب — الصقه مباشرة في المحادثة');
 } catch (_) {
 alert(text);
@@ -6795,7 +6828,12 @@ isExporting = true;
 try {
 await ensureExcelLib();
 const wb = buildStyledExcelWorkbook();
+if (isAndroidNativeApp()) {
+const xBlob = new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+await sendBlobToAndroidBridge(xBlob, `${getReportFileName()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', false);
+} else {
 XLSX.writeFile(wb, `${getReportFileName()}.xlsx`);
+}
 showToast('تم تنزيل ملف Excel بنجاح (بمعادلات SUMIFS ديناميكية)');
 } catch (e) {
 console.error(e);
@@ -6812,7 +6850,10 @@ const wb = buildStyledExcelWorkbook();
 const fileName = getReportFileName();
 const blob = new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/octet-stream' });
 const file = new File([blob], `${fileName}.xlsx`, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-if (navigator.canShare && navigator.canShare({ files: [file] })) {
+if (isAndroidNativeApp()) {
+await sendBlobToAndroidBridge(blob, `${fileName}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', true);
+showToast('تم تجهيز ملف Excel للمشاركة');
+} else if (navigator.canShare && navigator.canShare({ files: [file] })) {
 try { await navigator.share({ files: [file], title: 'تقرير المحروقات', text: 'مرفق التقرير بصيغة Excel' }); }
 catch (err) { if (err && err.name !== 'AbortError') downloadBlobFallback(blob, `${fileName}.xlsx`); }
 } else {
@@ -7588,7 +7629,10 @@ const fileName = getReportFileName();
 try {
 const pdfBlob = await generatePdfBlob();
 const file = new File([pdfBlob], `${fileName}.pdf`, { type: 'application/pdf' });
-if (navigator.canShare && navigator.canShare({ files: [file] })) {
+if (isAndroidNativeApp()) {
+await sendBlobToAndroidBridge(pdfBlob, `${fileName}.pdf`, 'application/pdf', true);
+showToast(`تم تجهيز PDF للمشاركة (${formatFileSizeKb(pdfBlob.size)})`);
+} else if (navigator.canShare && navigator.canShare({ files: [file] })) {
 try {
 await navigator.share({ files: [file], title: 'تقرير المحروقات', text: 'مرفق التقرير' });
 showToast(`تم تجهيز PDF (${formatFileSizeKb(pdfBlob.size)})`);
