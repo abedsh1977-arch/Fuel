@@ -767,7 +767,10 @@ transition: background 0.12s, transform 0.12s;
 /* v15 Read-Only Guest / Viewer Mode Polish */
 body.role-viewer { padding-bottom: 24px; }
 body.role-viewer .desktop-nav,
-body.role-viewer .mobile-bottom-nav { display: none !important; }
+body.role-viewer .mobile-bottom-nav,
+body.role-viewer #btnOpenChangePass,
+body.role-viewer #changePassModal,
+body.role-viewer #pwaInstallBtn { display: none !important; }
 .role-viewer-pill {
 display: inline-flex;
 align-items: center;
@@ -1195,7 +1198,7 @@ startApp();
 <h1 class="truncate" style="line-height:1.15;">
 <span class="brand-title-short">المحروقات</span>
 <span class="brand-title-full">إدارة المحروقات (سحابي)</span>
-<span class="ver-pill en-num">v15</span>
+<span class="ver-pill en-num">v16</span>
 </h1>
 <div id="syncStatusText" class="sync-status-text">جاري التحقق...</div>
 </div>
@@ -1850,7 +1853,7 @@ let deferredPwaPrompt = null;
 let currentClientTxnId = '';
 let idleTimer = null;
 let lastIdleResetAt = 0;
-const APP_VERSION = 'v15';
+const APP_VERSION = 'v16';
 // حالة إعادة التسمية الجماعية
 let renameCtx = null;
 // حالة معاينة تسوية الأرقام التسلسلية
@@ -3704,6 +3707,13 @@ document.getElementById('main-app').style.display = 'block';
 document.getElementById('userInfo').classList.remove('hidden');
 document.getElementById('userInfo').style.display = 'flex';
 document.getElementById('userNameDisplay').innerText = `مرحباً: ${currentUser.name}`;
+if (currentUser && currentUser.role === 'viewer') {
+document.body.classList.add('role-viewer');
+const cpBtn = document.getElementById('btnOpenChangePass');
+if (cpBtn) { cpBtn.classList.add('hidden'); cpBtn.style.display = 'none'; }
+const cpModal = document.getElementById('changePassModal');
+if (cpModal) cpModal.classList.add('hidden');
+}
 updateSelectOptions(false, false);
 setupUIBasedOnRole();
 updateBackupReminderUI();

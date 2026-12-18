@@ -1,4 +1,4 @@
-const APP_CACHE = 'fuel-app-pwa-v15';
+const APP_CACHE = 'fuel-app-pwa-v16';
 const CDN_CACHE = 'fuel-app-cdn-v4';
 const CORE_ASSETS = [
     './',
