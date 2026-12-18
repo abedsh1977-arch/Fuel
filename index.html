@@ -1116,7 +1116,7 @@ startApp();
 <h1 class="truncate" style="line-height:1.15;">
 <span class="brand-title-short">المحروقات</span>
 <span class="brand-title-full">إدارة المحروقات (سحابي)</span>
-<span class="ver-pill en-num">v12</span>
+<span class="ver-pill en-num">v13</span>
 </h1>
 <div id="syncStatusText" class="sync-status-text">جاري التحقق...</div>
 </div>
@@ -1316,7 +1316,7 @@ startApp();
 <div class="card card-sm kpi-card kpi-accent-top">
 <div class="flex justify-between items-center gap-1 mb-1">
 <span class="text-xs-11 text-muted font-semibold">أعلى جهة استلاماً</span>
-<span class="kpi-scope">ضمن الفلتر</span>
+<span id="kpiScopeTop" class="kpi-scope">جميع السجلات</span>
 </div>
 <div id="kpiTopBenf" class="text-sm font-bold truncate">-</div>
 <div id="kpiDailyAvg" class="text-xs-10 text-muted mt-1">متوسط يومي: -</div>
@@ -1755,7 +1755,7 @@ let deferredPwaPrompt = null;
 let currentClientTxnId = '';
 let idleTimer = null;
 let lastIdleResetAt = 0;
-const APP_VERSION = 'v12';
+const APP_VERSION = 'v13';
 // حالة إعادة التسمية الجماعية
 let renameCtx = null;
 // حالة معاينة تسوية الأرقام التسلسلية
@@ -5126,55 +5126,38 @@ if (s.includes('بنزين') || s.includes('بترول')) return 'petrol';
 if (s.includes('سولار') || s.includes('ديزل') || s.includes('مازوت')) return 'diesel';
 return 'other';
 }
-function computeDashboardMetrics(filteredData, forceFilteredScope = false) {
+function formatPctShort(pct) {
+if (!pct || isNaN(pct) || pct <= 0) return '0%';
+if (pct < 1) return '<1%';
+return `${toEnglishDigits(pct.toFixed(0))}%`;
+}
+function formatArabicMonthsCount(n) {
+if (n === 1) return 'شهر واحد';
+if (n === 2) return 'شهران';
+if (n >= 3 && n <= 10) return `${formatNumber(n)} أشهر`;
+return `${formatNumber(n)} شهراً`;
+}
+function computeDashboardMetrics(filteredData) {
 const allActive = getFuelData().filter(item => item && !item.isDeleted);
 const startVal = toEnglishDigits(document.getElementById('startDate')?.value || '');
 const endVal = toEnglishDigits(document.getElementById('endDate')?.value || '');
+const selectedTypes = getSelectedFuelTypes();
+const selectedBenfs = getSelectedBeneficiaries();
+const selectedAdder = (document.getElementById('addedByFilterSelect')?.value || '').trim();
+const searchQuery = toEnglishDigits((document.getElementById('reportSearchInput')?.value || '').trim());
 const hasDateFilter = Boolean(startVal || endVal);
-const useFilteredScope = forceFilteredScope || hasDateFilter;
-let mainData = [];
-let scopeLabel = '';
-let compPrevCount = null;
-let compLabel = '';
+const hasOtherFilters = selectedTypes !== null || selectedBenfs !== null || Boolean(selectedAdder) || Boolean(searchQuery);
 const todayYM = getTodayString().slice(0, 7);
 const allMonths = [...new Set(allActive.map(r => toEnglishDigits(String(r.date || '')).slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)))].sort();
 const latestYM = allMonths.includes(todayYM) ? todayYM : (allMonths[allMonths.length - 1] || todayYM);
-if (useFilteredScope) {
-mainData = filteredData;
-if (startVal && endVal) scopeLabel = `${startVal} ← ${endVal}`;
-else if (startVal) scopeLabel = `من ${startVal}`;
-else if (endVal) scopeLabel = `حتى ${endVal}`;
-else scopeLabel = 'ضمن الفلتر';
-if (startVal && endVal) {
-const span = daysBetweenInclusive(startVal, endVal);
-const pEnd = shiftDateStr(startVal, -1);
-const pStart = shiftDateStr(startVal, -span);
-const selectedTypes = getSelectedFuelTypes();
-const selectedBenfs = getSelectedBeneficiaries();
-compPrevCount = allActive.filter(r => {
-const d = toEnglishDigits(r.date || '');
-if (d < pStart || d > pEnd) return false;
-if (selectedTypes !== null && !selectedTypes.includes(r.type)) return false;
-if (selectedBenfs !== null && !selectedBenfs.includes(r.beneficiary)) return false;
-return true;
-}).length;
-compLabel = `عن الفترة السابقة (${formatNumber(compPrevCount)})`;
-}
-} else {
-const [y, m] = latestYM.split('-').map(Number);
-const prevDate = new Date(y, m - 2, 1);
-const prevYM = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
-mainData = allActive.filter(r => toEnglishDigits(String(r.date || '')).startsWith(latestYM));
-const prevMonthData = allActive.filter(r => toEnglishDigits(String(r.date || '')).startsWith(prevYM));
-scopeLabel = `شهر ${latestYM}`;
-if (prevMonthData.length > 0) {
-compPrevCount = prevMonthData.length;
-compLabel = `عن شهر ${prevYM} (${formatNumber(compPrevCount)})`;
-} else {
-compLabel = 'لا بيانات للشهر السابق';
-}
-}
+// تطابق تام 100%: جميع بطاقات المؤشرات والرسوم تُحسب دائماً من البيانات الظاهرة في الفلتر الحالي (بما فيها «الكل»)
+const mainData = filteredData;
 let dieselQty = 0, dieselTrucks = 0, petrolQty = 0, petrolTrucks = 0, gasQty = 0, gasTrucks = 0, otherQty = 0, otherTrucks = 0;
+const benfMap = {};
+const monthMap = {};
+const uniqueDates = new Set();
+let totalFilteredTrucks = 0;
+let hasOtherFuel = false;
 mainData.forEach(r => {
 const q = Number(r.quantity) || 0;
 const t = parseInt(r.trucks, 10) || 1;
@@ -5182,45 +5165,73 @@ const cat = getFuelCategory(r.type);
 if (cat === 'gas') { gasQty += q; gasTrucks += t; }
 else if (cat === 'petrol') { petrolQty += q; petrolTrucks += t; }
 else if (cat === 'diesel') { dieselQty += q; dieselTrucks += t; }
-else { otherQty += q; otherTrucks += t; }
-});
-const benfMap = {};
-let totalFilteredTrucks = 0;
-const uniqueDates = new Set();
-let hasOtherFuel = otherTrucks > 0;
-filteredData.forEach(r => {
+else { otherQty += q; otherTrucks += t; hasOtherFuel = true; }
 const b = r.beneficiary || 'غير محدد';
-const t = parseInt(r.trucks, 10) || 1;
-const cat = getFuelCategory(r.type);
-if (cat === 'other') hasOtherFuel = true;
 if (!benfMap[b]) benfMap[b] = { name: b, total: 0, diesel: 0, petrol: 0, gas: 0, other: 0 };
 benfMap[b][cat] += t;
 benfMap[b].total += t;
 totalFilteredTrucks += t;
-if (r.date) uniqueDates.add(toEnglishDigits(r.date));
+const dStr = toEnglishDigits(String(r.date || ''));
+if (dStr) uniqueDates.add(dStr);
+const ym = dStr.slice(0, 7);
+if (/^\d{4}-\d{2}$/.test(ym)) {
+if (!monthMap[ym]) monthMap[ym] = { ym, total: 0, diesel: 0, petrol: 0, gas: 0, other: 0, isCurrent: ym === todayYM || ym === latestYM };
+monthMap[ym][cat] += t;
+monthMap[ym].total += t;
+}
 });
 const benfBars = Object.values(benfMap)
 .sort((a, b) => b.total - a.total)
 .slice(0, 6)
 .map(b => ({ ...b, pct: totalFilteredTrucks > 0 ? (b.total / totalFilteredTrucks) * 100 : 0 }));
-const monthlySource = useFilteredScope ? filteredData : allActive;
-const monthMap = {};
-monthlySource.forEach(r => {
-const ym = toEnglishDigits(String(r.date || '')).slice(0, 7);
-if (!/^\d{4}-\d{2}$/.test(ym)) return;
-const t = parseInt(r.trucks, 10) || 1;
-const cat = getFuelCategory(r.type);
-if (cat === 'other') hasOtherFuel = true;
-if (!monthMap[ym]) monthMap[ym] = { ym, total: 0, diesel: 0, petrol: 0, gas: 0, other: 0, isCurrent: ym === todayYM || ym === latestYM };
-monthMap[ym][cat] += t;
-monthMap[ym].total += t;
-});
-const monthlyBars = Object.keys(monthMap).sort().slice(-6).map(k => monthMap[k]);
+const filteredMonthKeys = Object.keys(monthMap).sort();
+const monthlyBars = filteredMonthKeys.slice(-6).map(k => monthMap[k]);
 const topBenf = benfBars[0] || null;
-const dailyAvg = uniqueDates.size > 0 ? (filteredData.length / uniqueDates.size).toFixed(1) : '0';
+const dailyAvg = uniqueDates.size > 0 ? (mainData.length / uniqueDates.size).toFixed(1) : '0';
+let headerLabel = '';
+let scopeBadge = '';
+let compPrevCount = null;
+let compLabel = '';
+if (startVal && endVal) {
+headerLabel = `ملخص الفترة المفلترة (${startVal} ← ${endVal})`;
+if (activeDatePreset === 'today') scopeBadge = 'اليوم';
+else if (activeDatePreset === '7d') scopeBadge = 'آخر 7 أيام';
+else if (activeDatePreset === 'month') scopeBadge = 'هذا الشهر';
+else if (activeDatePreset === 'prev_month') scopeBadge = 'الشهر السابق';
+else scopeBadge = 'فترة محددة';
+const span = daysBetweenInclusive(startVal, endVal);
+const pEnd = shiftDateStr(startVal, -1);
+const pStart = shiftDateStr(startVal, -span);
+compPrevCount = allActive.filter(r => {
+const d = toEnglishDigits(r.date || '');
+if (d < pStart || d > pEnd) return false;
+if (selectedTypes !== null && !selectedTypes.includes(r.type)) return false;
+if (selectedBenfs !== null && !selectedBenfs.includes(r.beneficiary)) return false;
+if (selectedAdder && String(r.addedBy || '').trim() !== selectedAdder) return false;
+return true;
+}).length;
+compLabel = `عن الفترة السابقة (${formatNumber(compPrevCount)})`;
+} else if (startVal) {
+headerLabel = `ملخص الفترة من ${startVal}`;
+scopeBadge = 'فترة محددة';
+compLabel = `إجمالي ${formatNumber(totalFilteredTrucks)} شاحنة`;
+} else if (endVal) {
+headerLabel = `ملخص الفترة حتى ${endVal}`;
+scopeBadge = 'فترة محددة';
+compLabel = `إجمالي ${formatNumber(totalFilteredTrucks)} شاحنة`;
+} else {
+const mCount = filteredMonthKeys.length;
+const spanTxt = mCount > 1 ? ` (${filteredMonthKeys[0]} ← ${filteredMonthKeys[mCount - 1]})` : (mCount === 1 ? ` (${filteredMonthKeys[0]})` : '');
+headerLabel = hasOtherFilters ? `ملخص البيانات المفلترة${spanTxt}` : `ملخص جميع السجلات${spanTxt}`;
+scopeBadge = hasOtherFilters ? 'ضمن الفلتر' : 'جميع السجلات';
+compLabel = mCount > 0
+? `إجمالي ${formatNumber(totalFilteredTrucks)} شاحنة • ${formatArabicMonthsCount(mCount)}`
+: `إجمالي ${formatNumber(totalFilteredTrucks)} شاحنة`;
+}
 return {
-scopeLabel,
-useFilteredScope,
+headerLabel,
+scopeLabel: scopeBadge,
+useFilteredScope: hasDateFilter || hasOtherFilters,
 latestYM,
 mainTxnsCount: mainData.length,
 compPrevCount,
@@ -5276,7 +5287,7 @@ return `
 <div class="hbar-track">
 <div class="hbar-seg-wrap" style="width:${trackPct.toFixed(1)}%;">${segs}</div>
 </div>
-<span class="hbar-val"><span class="en-num">${formatNumber(b.total)}</span> <span class="hbar-pct en-num">(${toEnglishDigits(b.pct.toFixed(0))}%)</span></span>
+<span class="hbar-val"><span class="en-num">${formatNumber(b.total)}</span> <span class="hbar-pct en-num">(${formatPctShort(b.pct)})</span></span>
 </div>
 `;
 }).join('')}</div>`;
@@ -5313,13 +5324,13 @@ if (diffCount < 0) return `<span class="trend-pill trend-down">▼ ${formatNumbe
 return `<span class="trend-pill trend-flat">● 0</span> <span>${escapeEnHtml(compLabel)}</span>`;
 }
 function updateDashboardKPIs(filteredData) {
-const metrics = computeDashboardMetrics(filteredData, false);
-document.getElementById('dashboardMonthLabel').textContent = metrics.useFilteredScope
-? `ملخص الفترة المفلترة (${metrics.scopeLabel})`
-: `ملخص ${metrics.scopeLabel} (مقارنة بالشهر السابق)`;
+const metrics = computeDashboardMetrics(filteredData);
+document.getElementById('dashboardMonthLabel').textContent = metrics.headerLabel;
 document.getElementById('kpiScopeTxns').textContent = metrics.scopeLabel;
 document.getElementById('kpiScopeLiquid').textContent = metrics.scopeLabel;
 document.getElementById('kpiScopeGas').textContent = metrics.scopeLabel;
+const sTop = document.getElementById('kpiScopeTop');
+if (sTop) sTop.textContent = metrics.scopeLabel;
 document.getElementById('kpiMonthTxns').textContent = `${formatNumber(metrics.mainTxnsCount)} حركة`;
 document.getElementById('kpiMonthDiff').innerHTML = buildTrendBadgeHtml(metrics.diffCount, metrics.compLabel);
 document.getElementById('kpiMonthLiquid').textContent = `${formatNumber(metrics.liquidQty)} لتر`;
@@ -5330,7 +5341,7 @@ document.getElementById('kpiLiquidSplit').innerHTML =
 document.getElementById('kpiMonthGas').textContent = `${formatNumber(metrics.gasQty)} طن`;
 document.getElementById('kpiMonthGasTrucks').textContent = `${formatNumber(metrics.gasTrucks)} شاحنة`;
 document.getElementById('kpiTopBenf').textContent = metrics.topBenf
-? `${metrics.topBenf.name} (${formatNumber(metrics.topBenf.total)} • ${toEnglishDigits(metrics.topBenf.pct.toFixed(0))}%)`
+? `${metrics.topBenf.name} (${formatNumber(metrics.topBenf.total)} • ${formatPctShort(metrics.topBenf.pct)})`
 : '-';
 document.getElementById('kpiDailyAvg').textContent = `متوسط يومي: ${toEnglishDigits(metrics.dailyAvg)} (${formatNumber(metrics.daysCount)} يوم)`;
 document.getElementById('chartBenfBars').innerHTML = buildBenfBarsHtml(metrics.benfBars);
@@ -5347,7 +5358,7 @@ mirror.classList.add('export-disabled');
 mirror.innerHTML = '';
 return;
 }
-const pm = computeDashboardMetrics(filteredData, true);
+const pm = computeDashboardMetrics(filteredData);
 mirror.classList.remove('export-disabled');
 mirror.innerHTML = `
 <h3 class="text-sm font-bold text-primary-dark mb-2">ملخص المؤشرات والرسومات البيانية</h3>
@@ -6241,7 +6252,7 @@ XLSX.utils.book_append_sheet(wb, ws, "التقرير");
 // ورقة ثانية: الملخص والمؤشرات ودليل الألوان
 const includeDashExcel = document.getElementById('optIncludeDashboard')?.checked !== false;
 if (includeDashExcel) {
-const dm = computeDashboardMetrics(activeData, true);
+const dm = computeDashboardMetrics(activeData);
 const dRows = [
 ["ملخص المؤشرات ولوحة التحليل", "", "", "", "", ""],
 [filterSummary ? `${periodText}  |  ${filterSummary}` : periodText, "", "", "", "", ""],
@@ -6539,7 +6550,7 @@ splitAccent: false
 title: 'أعلى جهة استلاماً',
 value: metrics.topBenf ? metrics.topBenf.name : '-',
 sub: metrics.topBenf
-? `${formatNumber(metrics.topBenf.total)} شاحنة (${toEnglishDigits(metrics.topBenf.pct.toFixed(0))}%)`
+? `${formatNumber(metrics.topBenf.total)} شاحنة (${formatPctShort(metrics.topBenf.pct)})`
 : '-',
 subColor: '#4338ca',
 valColor: '#1e293b',
@@ -6620,7 +6631,7 @@ ctx.fillRect(cursorRight - segW, ry + 1, segW + 0.5, 11);
 cursorRight -= segW;
 });
 ctx.restore();
-canvasText(ctx, `${formatNumber(b.total)} (${toEnglishDigits(b.pct.toFixed(0))}%)`, rightChX + 10, ry + 7, { align: 'left', dir: 'ltr', font: `700 9px ${fontFam}`, color: '#0f172a', maxW: valColW });
+canvasText(ctx, `${formatNumber(b.total)} (${formatPctShort(b.pct)})`, rightChX + 10, ry + 7, { align: 'left', dir: 'ltr', font: `700 9px ${fontFam}`, color: '#0f172a', maxW: valColW });
 });
 }
 // الرسم الأيسر: نشاط الشحنات الشهري
@@ -6812,7 +6823,7 @@ ctx.scale(qCfg.scale, qCfg.scale);
 ctx.fillStyle = '#ffffff';
 ctx.fillRect(0, 0, PAGE_W, PAGE_H);
 };
-const metricsForPdf = includeDash ? computeDashboardMetrics(filteredData, true) : null;
+const metricsForPdf = includeDash ? computeDashboardMetrics(filteredData) : null;
 const dashBlockH = (includeDash && metricsForPdf) ? getDashboardCanvasHeight(ctx, metricsForPdf, CONTENT_W, fontFam) : 0;
 // خطة الصفحات: العنوان ← جدول التفاصيل ← التجميعية حسب الجهة ← الإجمالي الكلي ← المقارنة ← المؤشرات والرسومات ← التذييل
 const newEmptyPage = (isFirst = false) => ({
