@@ -634,6 +634,26 @@ font-size: 11.5px;
 font-weight: 600;
 margin-bottom: 12px;
 }
+/* Phase 2: Daily Handover, Diagnostics & Filter Grid */
+.grid-2-md-3 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.grid-2-md-3 .span-mobile-2 { grid-column: span 2; }
+@media (min-width: 768px) {
+.grid-2-md-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid-2-md-3 .span-mobile-2 { grid-column: span 1; }
+}
+.handover-row {
+display: flex; justify-content: space-between; align-items: center; gap: 8px;
+padding: 6px 8px; border-radius: 8px; background: var(--surface);
+border: 1px solid var(--border-soft); font-size: 11.5px;
+}
+.handover-row + .handover-row { margin-top: 5px; }
+.diag-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.diag-item {
+background: var(--surface-soft); border: 1px solid var(--border-soft);
+border-radius: 10px; padding: 8px 10px; font-size: 11px;
+}
+.diag-lbl { color: var(--text-muted); font-size: 10px; font-weight: 600; margin-bottom: 2px; }
+.diag-val { font-weight: 700; color: var(--text); word-break: break-word; }
 /* Print-only Dashboard Mirror inside #printable-report */
 .print-only { display: none; }
 /* Tables */
@@ -1037,7 +1057,7 @@ startApp();
 <h1 class="truncate" style="line-height:1.15;">
 <span class="brand-title-short">المحروقات</span>
 <span class="brand-title-full">إدارة المحروقات (سحابي)</span>
-<span class="ver-pill en-num">v10</span>
+<span class="ver-pill en-num">v11</span>
 </h1>
 <div id="syncStatusText" class="sync-status-text">جاري التحقق...</div>
 </div>
@@ -1167,6 +1187,17 @@ startApp();
 </div>
 <div id="pendingOutboxList"></div>
 </div>
+<!-- بطاقة إغلاق اليوم السريعة لمراجعة نهاية الدوام ومشاركتها عبر واتساب -->
+<div class="panel-emerald mb-4" id="dailyHandoverCard">
+<div class="flex flex-wrap justify-between items-center gap-2 mb-2">
+<div>
+<h3 class="text-sm font-bold">📋 إغلاق اليوم (<span id="handoverDateLabel" class="en-num">-</span>)</h3>
+<div id="handoverMetaLabel" class="text-xs-11">لا توجد شحنات مسجّلة اليوم بعد</div>
+</div>
+<button type="button" onclick="copyDailyHandoverWhatsapp()" class="btn btn-xs btn-emerald shrink-0">💬 نسخ إغلاق اليوم</button>
+</div>
+<div id="dailyHandoverList"></div>
+</div>
 <!-- آخر 5 حركات مسجلة + زر تكرار سريع -->
 <div class="card card-sm">
 <div class="flex justify-between items-center mb-2.5">
@@ -1275,7 +1306,7 @@ startApp();
 <div id="multiSelectDropdown" class="ms-dropdown hidden"></div>
 </div>
 </div>
-<div class="grid-2 mb-3">
+<div class="grid-2-md-3 mb-3">
 <div>
 <label class="field-label">من تاريخ</label>
 <input type="date" id="startDate" onchange="clearActiveDatePreset()" class="input-ctrl input-ctrl-sm">
@@ -1283,6 +1314,12 @@ startApp();
 <div>
 <label class="field-label">إلى تاريخ</label>
 <input type="date" id="endDate" onchange="clearActiveDatePreset()" class="input-ctrl input-ctrl-sm">
+</div>
+<div class="span-mobile-2">
+<label class="field-label">المُدخل</label>
+<select id="addedByFilterSelect" onchange="currentReportPage = 1; renderCurrentReportView();" class="select-ctrl select-ctrl-sm">
+<option value="">الكل</option>
+</select>
 </div>
 </div>
 <div class="opts-strip mb-3">
@@ -1324,7 +1361,8 @@ startApp();
 <button type="button" onclick="sharePDF()" class="btn btn-red-light btn-sm">مشاركة PDF</button>
 <button type="button" onclick="exportCSV()" class="btn btn-teal btn-sm">CSV فوري</button>
 <button type="button" onclick="copyWhatsappSummary()" class="btn btn-emerald btn-sm">💬 ملخص واتساب</button>
-<button type="button" onclick="window.print()" class="btn btn-primary btn-sm" style="grid-column: span 2;">🖨️ طباعة / PDF فوري</button>
+<button type="button" onclick="copyDailyHandoverWhatsapp()" class="btn btn-indigo btn-sm">📋 إغلاق اليوم</button>
+<button type="button" onclick="window.print()" class="btn btn-primary btn-sm">🖨️ طباعة / PDF فوري</button>
 </div>
 </div>
 <!-- التقرير الرسمي المخصص للعرض والطباعة -->
@@ -1499,6 +1537,21 @@ startApp();
 <input type="file" id="excelFileImporter" accept=".xlsx, .xls" class="hidden" onchange="importExcelFile(event)">
 <button type="button" onclick="document.getElementById('excelFileImporter').click()" class="btn btn-sm btn-emerald shrink-0">رفع ملف Excel</button>
 </div>
+<!-- لوحة فحص الحالة والتشخيص وإنعاش الكاش (مطابقة أداء الويب والتطبيق المثبّت) -->
+<div class="card card-sm mb-4">
+<div class="flex flex-wrap justify-between items-center gap-2 section-divider">
+<div>
+<h2 class="text-sm font-bold">🩺 فحص حالة التطبيق والكاش (تشخيص سريع)</h2>
+<p class="text-xs-11 text-muted">يتحقق من تطابق الإصدار والكاش والاتصال دون المساس بأي بيانات محفوظة</p>
+</div>
+<button type="button" onclick="renderSystemDiagnostics()" class="btn btn-xs btn-outline shrink-0">🔄 تحديث</button>
+</div>
+<div id="systemDiagGrid" class="diag-grid"></div>
+<div class="flex flex-wrap gap-2">
+<button type="button" onclick="reconnectFirebaseNow().then(renderSystemDiagnostics)" class="btn btn-sm btn-primary flex-1">⚡ مزامنة وإنعاش الاتصال</button>
+<button type="button" id="btnClearAppCache" onclick="clearAppCacheAndReload()" class="btn btn-sm btn-amber flex-1">🧹 تحديث الكاش والتطبيق</button>
+</div>
+</div>
 <!-- تفضيلات الأمان والمظهر -->
 <div class="card card-sm mb-4">
 <h2 class="text-sm font-bold section-divider">تفضيلات الأمان والمظهر (لهذا الجهاز)</h2>
@@ -1614,7 +1667,7 @@ let deferredPwaPrompt = null;
 let currentClientTxnId = '';
 let idleTimer = null;
 let lastIdleResetAt = 0;
-const APP_VERSION = 'v10';
+const APP_VERSION = 'v11';
 // حالة إعادة التسمية الجماعية
 let renameCtx = null;
 // حالة معاينة تسوية الأرقام التسلسلية
@@ -1625,6 +1678,8 @@ const pendingSerialByTxnId = {};
 let isFlushingOutbox = false;
 let waitingSwWorker = null;
 let pdfPrefetchScheduled = false;
+let editReturnContext = null;
+let initialUrlTabHandled = false;
 function generateClientTxnId() {
 return `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -2718,6 +2773,7 @@ break;
 }
 if (sentCount > 0) {
 await loadCloudToLocal().catch(() => {});
+renderDailyHandover();
 renderRecentEntries();
 if (lastSent) {
 showSaveReceipt(lastSent.serialNo, lastSent.beneficiary, lastSent.type, lastSent.quantity, lastSent.unit, lastSent.trucks, false);
@@ -2934,9 +2990,11 @@ hasInitialFuelSync = true;
 resolveInitialFuelSyncWaiters(true);
 window.setSyncStatus('ok', `متصل آمن • ${formatTimeShortEn()}`);
 if (!currentUser) return;
+populateAddedByFilter();
 if (activeTabId === 'report-tab') renderCurrentReportView();
-else if (activeTabId === 'input-tab') renderRecentEntries();
+else if (activeTabId === 'input-tab') { renderDailyHandover(); renderRecentEntries(); }
 else if (activeTabId === 'audit-tab') renderAuditTable();
+else if (activeTabId === 'settings-tab') renderSystemDiagnostics();
 }, (err) => {
 console.error('Realtime fuelData error:', err);
 resolveInitialFuelSyncWaiters(false);
@@ -3216,6 +3274,7 @@ document.querySelectorAll('.admin-only').forEach(col => {
 col.classList.add('hidden');
 col.style.display = 'none';
 });
+let defaultTab = 'report-tab';
 if (currentUser.role === 'admin') {
 setNavBtnVisible('input-tab', true);
 setNavBtnVisible('audit-tab', true);
@@ -3225,13 +3284,25 @@ col.classList.remove('hidden');
 col.style.display = '';
 });
 renderUsersTable();
-switchTab('report-tab');
+defaultTab = 'report-tab';
 } else if (currentUser.role === 'entry') {
 setNavBtnVisible('input-tab', true);
-switchTab('input-tab');
-} else {
-switchTab('report-tab');
+defaultTab = 'input-tab';
 }
+if (!initialUrlTabHandled) {
+initialUrlTabHandled = true;
+try {
+const reqTab = new URLSearchParams(location.search).get('tab');
+if (reqTab === 'input' && (currentUser.role === 'admin' || currentUser.role === 'entry')) defaultTab = 'input-tab';
+else if (reqTab === 'report') defaultTab = 'report-tab';
+else if (reqTab === 'audit' && currentUser.role === 'admin') defaultTab = 'audit-tab';
+else if (reqTab === 'settings' && currentUser.role === 'admin') defaultTab = 'settings-tab';
+if (reqTab && window.history && window.history.replaceState) {
+window.history.replaceState({}, document.title, location.pathname);
+}
+} catch (_) {}
+}
+switchTab(defaultTab);
 updateBackupReminderUI();
 }
 function switchTab(tabId) {
@@ -3257,6 +3328,7 @@ updateLiveValidationHint(false);
 }
 renderPendingOutbox();
 updateFormConnectionStrip();
+renderDailyHandover();
 renderRecentEntries();
 } else if (tabId === 'report-tab') {
 updateSelectOptions(true, true);
@@ -3267,6 +3339,7 @@ renderAuditTable();
 renderSettingsList('fuelTypes', 'fuelTypesList');
 renderSettingsList('beneficiaries', 'beneficiariesList');
 updateBackupReminderUI();
+renderSystemDiagnostics();
 if (currentUser && currentUser.role === 'admin') renderUsersTable();
 }
 }
@@ -4111,6 +4184,7 @@ document.getElementById('notesInput').value = '';
 document.getElementById('dateInput').value = getTodayString();
 resetClientTxnId();
 updateLiveValidationHint(false);
+renderDailyHandover();
 renderRecentEntries();
 } else if (lastCloudUpdateError.reason === 'permission_denied') {
 alert("تم رفض الصلاحية من Firebase. تأكد من نشر ملف قواعد الأمان المحدّث (database.rules.json) في لوحة تحكم Firebase (Realtime Database ← Rules ← Publish).");
@@ -4161,7 +4235,7 @@ ${escapeEnHtml(r.type)} — <b class="en-num">${formatNumber(r.quantity)}</b> ${
 function duplicateTxnToForm(txnId) {
 const r = getFuelData().find(x => x && String(x.id) === String(txnId) && !x.isDeleted);
 if (!r) return;
-cancelEdit();
+cancelEdit(false);
 document.getElementById('dateInput').value = getTodayString();
 document.getElementById('beneficiaryInput').value = r.beneficiary;
 document.getElementById('typeInput').value = r.type;
@@ -4177,6 +4251,11 @@ showToast('تم نسخ البيانات — راجع التاريخ والكمي
 function initiateEdit(txnId) {
 const record = getFuelData().find(r => r && String(r.id) === String(txnId) && !r.isDeleted);
 if (!record) return;
+if (activeTabId !== 'input-tab') {
+editReturnContext = { tabId: activeTabId, page: currentReportPage, scrollY: window.scrollY || 0 };
+} else {
+editReturnContext = null;
+}
 document.getElementById('editingTxnId').value = record.id;
 document.getElementById('dateInput').value = toEnglishDigits(record.date);
 document.getElementById('beneficiaryInput').value = record.beneficiary;
@@ -4189,13 +4268,17 @@ document.getElementById('formTitle').innerText = "تعديل المعاملة ر
 document.getElementById('formTitle').style.color = '#dc2626';
 document.getElementById('submitBtn').innerText = "تحديث واعتماد التعديل";
 document.getElementById('submitBtn').classList.replace('btn-primary', 'btn-red');
-document.getElementById('cancelEditBtn').classList.remove('hidden');
-document.getElementById('cancelEditBtn').style.display = 'inline-flex';
+const cBtn = document.getElementById('cancelEditBtn');
+cBtn.innerText = editReturnContext ? (editReturnContext.tabId === 'report-tab' ? 'إلغاء والعودة للتقرير' : 'إلغاء والعودة للإعدادات') : 'إلغاء التعديل';
+cBtn.classList.remove('hidden');
+cBtn.style.display = 'inline-flex';
 updateLiveValidationHint(false);
 switchTab('input-tab');
 window.scrollTo({ top: 0, behavior: 'smooth' });
 }
-function cancelEdit() {
+function cancelEdit(shouldReturn = true) {
+const retCtx = shouldReturn ? editReturnContext : null;
+editReturnContext = null;
 document.getElementById('editingTxnId').value = '';
 document.getElementById('fuelForm').reset();
 document.getElementById('dateInput').value = getTodayString();
@@ -4207,9 +4290,17 @@ document.getElementById('formTitle').innerText = "تسجيل بيانات جدي
 document.getElementById('formTitle').style.color = '';
 document.getElementById('submitBtn').innerText = "حفظ البيانات";
 document.getElementById('submitBtn').classList.replace('btn-red', 'btn-primary');
-document.getElementById('cancelEditBtn').classList.add('hidden');
-document.getElementById('cancelEditBtn').style.display = 'none';
+const cBtn = document.getElementById('cancelEditBtn');
+cBtn.innerText = 'إلغاء التعديل';
+cBtn.classList.add('hidden');
+cBtn.style.display = 'none';
 updateLiveValidationHint(false);
+if (retCtx && retCtx.tabId && retCtx.tabId !== 'input-tab') {
+if (retCtx.tabId === 'report-tab') currentReportPage = retCtx.page || 1;
+switchTab(retCtx.tabId);
+if (retCtx.tabId === 'settings-tab') runDataQualityAudit();
+setTimeout(() => window.scrollTo({ top: retCtx.scrollY || 0, behavior: 'smooth' }), 80);
+}
 }
 async function deleteRecord(txnId) {
 const okPass = await verifyAdminPassword('تأكيد حذف معاملة', 'أدخل كلمة مرور المدير لحذف هذه المعاملة:');
@@ -4514,6 +4605,20 @@ benfDropdown.innerHTML = `<label class="ms-opt ms-opt-all"><input type="checkbox
 + benfs.map(b => `<label class="ms-opt"><input type="checkbox" value="${escapeHtml(b)}" ${(allChecked || prevBenfs.includes(b)) ? 'checked' : ''} onchange="onBenfItemToggle()" class="benf-item-cb cb-accent"><span>${escapeHtml(b)}</span></label>`).join('');
 updateBenfMultiSelectLabel();
 }
+populateAddedByFilter();
+}
+function populateAddedByFilter() {
+const sel = document.getElementById('addedByFilterSelect');
+if (!sel) return;
+const prev = sel.value;
+const names = [...new Set(
+getFuelData()
+.filter(r => r && !r.isDeleted && r.addedBy && String(r.addedBy).trim())
+.map(r => String(r.addedBy).trim())
+)].sort((a, b) => a.localeCompare(b, 'ar'));
+sel.innerHTML = `<option value="">الكل (${formatNumber(names.length)})</option>`
++ names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+if (prev && names.includes(prev)) sel.value = prev;
 }
 // --- أزرار الفترات السريعة ---
 function setActiveDatePresetBtn(preset) {
@@ -4564,6 +4669,8 @@ function resetReportFilters() {
 document.getElementById('startDate').value = '';
 document.getElementById('endDate').value = '';
 document.getElementById('reportSearchInput').value = '';
+const adderSel = document.getElementById('addedByFilterSelect');
+if (adderSel) adderSel.value = '';
 setActiveDatePresetBtn('all');
 currentReportPage = 1;
 const allTypes = document.getElementById('cb-all-types');
@@ -4862,6 +4969,7 @@ const endDate = toEnglishDigits(document.getElementById('endDate').value);
 const searchQuery = toEnglishDigits((document.getElementById('reportSearchInput')?.value || '').trim()).toLowerCase();
 const selectedTypes = getSelectedFuelTypes();
 const selectedBenfs = getSelectedBeneficiaries();
+const selectedAdder = (document.getElementById('addedByFilterSelect')?.value || '').trim();
 const filtered = getFuelData().filter(item => {
 if (!item || item.isDeleted) return false;
 const itemDate = toEnglishDigits(item.date || '');
@@ -4869,6 +4977,7 @@ if (startDate && itemDate < startDate) return false;
 if (endDate && itemDate > endDate) return false;
 if (selectedTypes !== null && !selectedTypes.includes(item.type)) return false;
 if (selectedBenfs !== null && !selectedBenfs.includes(item.beneficiary)) return false;
+if (selectedAdder && String(item.addedBy || '').trim() !== selectedAdder) return false;
 if (searchQuery) {
 const hay = toEnglishDigits(`${item.serialNo || ''} ${itemDate} ${item.beneficiary || ''} ${item.type || ''} ${item.quantity || ''} ${item.notes || ''} ${item.addedBy || ''}`).toLowerCase();
 if (!hay.includes(searchQuery)) return false;
@@ -4902,9 +5011,11 @@ function computePeriodComparison() {
 const allActive = getFuelData().filter(r => r && !r.isDeleted);
 const selectedTypes = getSelectedFuelTypes();
 const selectedBenfs = getSelectedBeneficiaries();
+const selectedAdder = (document.getElementById('addedByFilterSelect')?.value || '').trim();
 const matchesFilters = (item) => {
 if (selectedTypes !== null && !selectedTypes.includes(item.type)) return false;
 if (selectedBenfs !== null && !selectedBenfs.includes(item.beneficiary)) return false;
+if (selectedAdder && String(item.addedBy || '').trim() !== selectedAdder) return false;
 return true;
 };
 let curStart = toEnglishDigits(document.getElementById('startDate').value);
@@ -4951,9 +5062,11 @@ function buildFilterSummaryText() {
 const selectedTypes = getSelectedFuelTypes();
 const selectedBenfs = getSelectedBeneficiaries();
 const searchQuery = toEnglishDigits((document.getElementById('reportSearchInput')?.value || '').trim());
+const selectedAdder = (document.getElementById('addedByFilterSelect')?.value || '').trim();
 const parts = [];
 if (selectedBenfs !== null) parts.push(`الجهات:\u200F ${selectedBenfs.join(' ، ')}`);
 if (selectedTypes !== null) parts.push(`الأصناف:\u200F ${selectedTypes.join(' ، ')}`);
+if (selectedAdder) parts.push(`المُدخل:\u200F ${selectedAdder}`);
 if (searchQuery) parts.push(`بحث:\u200F "${searchQuery}"`);
 return toEnglishDigits(parts.join('  |  '));
 }
@@ -5286,6 +5399,157 @@ downloadCsvRows(rows, `${getReportFileName()}.csv`);
 showToast(`تم تنزيل CSV فوراً (${formatNumber(data.length)} حركة)`);
 }
 // --- نسخ ملخص واتساب جاهز ---
+// --- بطاقة إغلاق اليوم السريعة + نسخ إغلاق اليوم لواتساب ---
+function getTodayShipmentsData() {
+const today = getTodayString();
+const rows = getFuelData()
+.filter(r => r && !r.isDeleted && toEnglishDigits(String(r.date || '')) === today)
+.sort((a, b) => (Number(toEnglishDigits(a.serialNo)) || 0) - (Number(toEnglishDigits(b.serialNo)) || 0));
+const grouped = computeBeneficiarySummaries(rows);
+const totals = {};
+let totalTrucks = 0;
+rows.forEach(item => {
+const t = parseInt(item.trucks, 10) || 1;
+totalTrucks += t;
+if (!totals[item.type]) totals[item.type] = { qty: 0, trucks: 0 };
+totals[item.type].qty += Number(item.quantity) || 0;
+totals[item.type].trucks += t;
+});
+return { today, rows, grouped, totals, totalTrucks };
+}
+function renderDailyHandover() {
+const dateEl = document.getElementById('handoverDateLabel');
+const metaEl = document.getElementById('handoverMetaLabel');
+const listEl = document.getElementById('dailyHandoverList');
+if (!dateEl || !metaEl || !listEl) return;
+const { today, rows, grouped, totalTrucks } = getTodayShipmentsData();
+dateEl.textContent = today;
+if (rows.length === 0) {
+metaEl.textContent = 'لا توجد شحنات مسجّلة بتاريخ اليوم بعد';
+listEl.innerHTML = '';
+return;
+}
+metaEl.innerHTML = `<span class="en-num font-bold">${formatNumber(rows.length)}</span> حركة • <span class="en-num font-bold">${formatNumber(totalTrucks)}</span> شاحنة مسجّلة اليوم`;
+listEl.innerHTML = grouped.map(g => {
+const fc = FUEL_COLORS[getFuelCategory(g.type)];
+const unit = getExpectedUnitForType(g.type);
+return `<div class="handover-row">
+<div class="min-w-0 truncate"><span class="fuel-dot ${fc.dotCls}" style="margin-left:5px;"></span><b>${escapeEnHtml(g.beneficiary)}</b> — <span class="text-soft">${escapeEnHtml(g.type)}</span></div>
+<div class="shrink-0 font-bold"><span class="en-num">${formatNumber(g.qty)}</span> ${unit} <span class="text-muted text-xs-10">(<span class="en-num">${formatNumber(g.trucks)}</span> ش)</span></div>
+</div>`;
+}).join('');
+}
+async function copyDailyHandoverWhatsapp() {
+const { today, rows, grouped, totals, totalTrucks } = getTodayShipmentsData();
+const outboxLen = getPendingOutbox().length;
+if (rows.length === 0) {
+return showToast(`لا توجد شحنات مسجّلة بتاريخ اليوم (${today}) لنسخها`, 'info');
+}
+const lines = [
+`📋 *إغلاق اليوم — تقرير شحنات المحروقات*`,
+`التاريخ: ${today}`,
+`عدد الحركات: ${formatNumber(rows.length)} | إجمالي الشاحنات: ${formatNumber(totalTrucks)}`,
+''
+];
+lines.push('*التوزيع حسب الجهة:*');
+let prevB = '';
+grouped.forEach(r => {
+if (r.beneficiary !== prevB) { prevB = r.beneficiary; lines.push(`• *${r.beneficiary}*`); }
+lines.push(`   - ${r.type}: ${formatNumber(r.qty)} ${getExpectedUnitForType(r.type)} (${formatNumber(r.trucks)} شاحنة)`);
+});
+lines.push('');
+lines.push('*الإجمالي اليومي حسب الصنف:*');
+Object.entries(totals).forEach(([t, o]) => {
+lines.push(`• ${t}: *${formatNumber(o.qty)} ${getExpectedUnitForType(t)}* (${formatNumber(o.trucks)} شاحنة)`);
+});
+if (outboxLen > 0) {
+lines.push('');
+lines.push(`⚠️ ملاحظة: توجد (${formatNumber(outboxLen)}) شحنات معلّقة في صندوق الانتظار لم تُرحَّل بعد.`);
+}
+lines.push('');
+lines.push(`بواسطة: ${currentUser ? currentUser.name : '-'} | ${formatTimeShortEn()}`);
+const text = toEnglishDigits(lines.join('\n'));
+try {
+if (navigator.clipboard && navigator.clipboard.writeText) {
+await navigator.clipboard.writeText(text);
+} else {
+const ta = document.createElement('textarea');
+ta.value = text;
+ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0;';
+document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+}
+showToast(`تم نسخ إغلاق اليوم (${formatNumber(rows.length)} حركات) — الصقه في واتساب`);
+} catch (_) {
+alert(text);
+}
+}
+// --- لوحة فحص الحالة والتشخيص وتحديث الكاش الآمن ---
+function estimateLocalStorageKb() {
+try {
+let bytes = 0;
+for (let i = 0; i < localStorage.length; i++) {
+const k = localStorage.key(i);
+bytes += (k.length + (localStorage.getItem(k) || '').length) * 2;
+}
+return Math.max(1, Math.round(bytes / 1024));
+} catch (_) { return 0; }
+}
+async function renderSystemDiagnostics() {
+const grid = document.getElementById('systemDiagGrid');
+if (!grid) return;
+const allRecs = getFuelData();
+const activeCount = allRecs.filter(r => r && !r.isDeleted).length;
+const archivedCount = allRecs.length - activeCount;
+const outboxCount = getPendingOutbox().length;
+const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+const isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+let swState = 'غير مدعوم';
+let cacheNamesStr = '-';
+try {
+if ('serviceWorker' in navigator) {
+const reg = await navigator.serviceWorker.getRegistration();
+if (reg && reg.active) swState = reg.waiting ? 'يعمل (يتوفر تحديث)' : 'نشط ومحدّث ✓';
+else if (reg) swState = 'قيد التثبيت';
+else swState = 'غير مسجّل';
+}
+if ('caches' in window) {
+const ks = await caches.keys();
+cacheNamesStr = ks.length ? ks.join(' , ') : 'فارغ';
+}
+} catch (_) {}
+const items = [
+{ lbl: 'إصدار التطبيق والوضع', val: `${APP_VERSION} • ${isStandalone ? 'تطبيق مثبّت (PWA)' : 'متصفح ويب'}` },
+{ lbl: 'الرابط النشط', val: location.host || location.origin },
+{ lbl: 'حالة الشبكة والسحابة', val: `${isOnline ? 'إنترنت متصل' : 'منقطع'} • ${isRealtimeConnected ? 'ربط لحظي ✓' : 'مسار REST الاحتياطي'}` },
+{ lbl: 'Service Worker', val: swState },
+{ lbl: 'الكاش المخزّن', val: cacheNamesStr },
+{ lbl: 'السجلات المحلية والتخزين', val: `${formatNumber(activeCount)} نشطة / ${formatNumber(archivedCount)} أرشيف • ${formatNumber(outboxCount)} معلّقة • ${formatNumber(estimateLocalStorageKb())} KB` }
+];
+grid.innerHTML = items.map(it => `<div class="diag-item"><div class="diag-lbl">${escapeHtml(it.lbl)}</div><div class="diag-val en-num" style="direction:rtl; display:block;">${escapeEnHtml(it.val)}</div></div>`).join('');
+}
+async function clearAppCacheAndReload() {
+const outboxLen = getPendingOutbox().length;
+const msg = outboxLen > 0
+? `سيتم مسح ملفات الكاش المؤقتة وتحديث التطبيق فوراً (ستبقى الشحنات المعلّقة في صندوق الانتظار وعددها ${formatNumber(outboxLen)} وجلسة دخولك محفوظة بأمان).\n\nهل تريد المتابعة؟`
+: 'سيتم تحديث ملفات الكاش المؤقتة وإعادة تحميل أحدث نسخة من التطبيق (مع الإبقاء على جلسة دخولك وإعداداتك محفوظة).\n\nهل تريد المتابعة؟';
+if (!confirm(msg)) return;
+const btn = document.getElementById('btnClearAppCache');
+if (btn) { btn.disabled = true; btn.textContent = 'جاري تحديث الكاش...'; }
+try {
+if ('caches' in window) {
+const ks = await caches.keys();
+await Promise.all(ks.filter(k => k.startsWith('fuel-app-pwa-')).map(k => caches.delete(k)));
+}
+if ('serviceWorker' in navigator) {
+const reg = await navigator.serviceWorker.getRegistration();
+if (reg) {
+await reg.update().catch(() => {});
+if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+}
+}
+} catch (_) {}
+location.reload();
+}
 async function copyWhatsappSummary() {
 const data = getFilteredReportData();
 const periodText = toEnglishDigits(document.getElementById('reportPeriodDisplay').innerText);

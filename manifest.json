@@ -23,5 +23,33 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "تسجيل شحنة جديدة",
+      "short_name": "تسجيل شحنة",
+      "description": "الانتقال السريع لتسجيل شحنة وقود جديدة",
+      "url": "./index.html?tab=input",
+      "icons": [
+        {
+          "src": "./icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "التقارير والملخصات",
+      "short_name": "التقارير",
+      "description": "استعراض تقارير المحروقات وتصدير PDF وExcel وواتساب",
+      "url": "./index.html?tab=report",
+      "icons": [
+        {
+          "src": "./icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }
