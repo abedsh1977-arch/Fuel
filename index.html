@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://*.firebasedatabase.app https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' blob: https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://www.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self' blob:; frame-src 'self' blob: data: https://*.firebasedatabase.app https://*.firebaseio.com; object-src 'none'; base-uri 'self'; form-action 'self';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://*.firebasedatabase.app https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' blob: https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://www.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self' blob:; manifest-src 'self'; frame-src 'self' blob: data: https://*.firebasedatabase.app https://*.firebaseio.com; object-src 'none'; base-uri 'self'; form-action 'self';">
 <meta name="theme-color" content="#1d4ed8">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="المحروقات">
@@ -1198,7 +1199,7 @@ startApp();
 <h1 class="truncate" style="line-height:1.15;">
 <span class="brand-title-short">المحروقات</span>
 <span class="brand-title-full">إدارة المحروقات (سحابي)</span>
-<span class="ver-pill en-num">v16</span>
+<span class="ver-pill en-num">v17</span>
 </h1>
 <div id="syncStatusText" class="sync-status-text">جاري التحقق...</div>
 </div>
@@ -1221,7 +1222,7 @@ startApp();
 </div>
 <div id="unofficialHostBanner" class="host-warn-banner hidden no-print">
 <span>⚠️ أنت تفتح التطبيق من رابط غير رسمي — استخدم الرابط الرسمي المعتمد لتجنب تضارب الكاش والجلسات</span>
-<a href="https://abedsh1977-arch.github.io/" class="host-warn-link">فتح الرابط الرسمي</a>
+<a href="https://abedsh1977-arch.github.io/Fuel/" class="host-warn-link">فتح الرابط الرسمي</a>
 </div>
 <!-- شاشة تسجيل الدخول -->
 <div id="login-screen" class="login-wrap no-print">
@@ -1853,7 +1854,7 @@ let deferredPwaPrompt = null;
 let currentClientTxnId = '';
 let idleTimer = null;
 let lastIdleResetAt = 0;
-const APP_VERSION = 'v16';
+const APP_VERSION = 'v17';
 // حالة إعادة التسمية الجماعية
 let renameCtx = null;
 // حالة معاينة تسوية الأرقام التسلسلية
@@ -2332,8 +2333,8 @@ if (swReloading) return;
 swReloading = true;
 location.reload();
 });
-window.addEventListener('load', () => {
-navigator.serviceWorker.register('./sw.js').then((reg) => {
+// تسجيل فوري لـ Service Worker دون انتظار تحميل الخطوط أو SDK لضمان اكتشافه سريعاً في Chrome وPWABuilder
+navigator.serviceWorker.register('./sw.js', { scope: './' }).then((reg) => {
 if (reg.waiting) showPwaUpdateBanner(reg.waiting);
 reg.addEventListener('updatefound', () => {
 const nw = reg.installing;
@@ -2346,7 +2347,6 @@ showPwaUpdateBanner(nw);
 });
 }).catch((err) => {
 console.warn('SW registration skipped:', err);
-});
 });
 }
 // تحميل صامت لمحرك jsPDF في الخلفية بعد استقرار التطبيق ليصبح التصدير فورياً حتى عند ضعف النت
