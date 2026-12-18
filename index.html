@@ -764,6 +764,22 @@ transition: background 0.12s, transform 0.12s;
 .vbar-col.is-clickable:hover { background: var(--surface-soft); }
 .vbar-col.is-filtered { background: var(--primary-soft); outline: 1.5px solid #3b82f6; }
 .vbar-lbl.is-filtered { color: var(--primary) !important; font-weight: 700; text-decoration: underline; }
+/* v15 Read-Only Guest / Viewer Mode Polish */
+body.role-viewer { padding-bottom: 24px; }
+body.role-viewer .desktop-nav,
+body.role-viewer .mobile-bottom-nav { display: none !important; }
+.role-viewer-pill {
+display: inline-flex;
+align-items: center;
+gap: 3px;
+font-size: 10px;
+font-weight: 700;
+padding: 2px 7px;
+border-radius: 999px;
+background: rgba(255, 255, 255, 0.22);
+color: #ffffff;
+white-space: nowrap;
+}
 /* Print-only Dashboard Mirror inside #printable-report */
 .print-only { display: none; }
 /* Tables */
@@ -1179,7 +1195,7 @@ startApp();
 <h1 class="truncate" style="line-height:1.15;">
 <span class="brand-title-short">المحروقات</span>
 <span class="brand-title-full">إدارة المحروقات (سحابي)</span>
-<span class="ver-pill en-num">v14</span>
+<span class="ver-pill en-num">v15</span>
 </h1>
 <div id="syncStatusText" class="sync-status-text">جاري التحقق...</div>
 </div>
@@ -1188,7 +1204,7 @@ startApp();
 <button type="button" id="pwaInstallBtn" onclick="installPwaApp()" class="hdr-install-btn hidden">📲 تثبيت</button>
 <button type="button" id="darkModeBtn" onclick="toggleDarkMode()" title="تبديل الوضع الليلي / النهاري" class="hdr-icon-btn">🌙</button>
 <div id="userInfo" class="hidden items-center gap-1.5" style="display:none;">
-<span id="userNameDisplay" class="user-greeting"></span>
+<span id="userNameDisplay" class="user-greeting"></span><span id="viewerModeBadge" class="role-viewer-pill hidden">👁️ تقارير فقط</span>
 <button type="button" id="btnOpenChangePass" onclick="openChangePassModal()" title="تغيير كلمة المرور" class="hdr-icon-btn">🔑</button>
 <button type="button" onclick="logout()" class="hdr-logout-btn">خروج</button>
 </div>
@@ -1212,7 +1228,7 @@ startApp();
 <p class="text-xs-11 text-muted text-center mb-6">محمي عبر مصادقة Firebase المشفّرة</p>
 <div class="mb-4">
 <label class="field-label">رقم الهوية (اسم المستخدم)</label>
-<input type="text" id="loginId" autocomplete="username" onkeydown="if(event.key==='Enter') document.getElementById('loginPass').focus()" class="input-ctrl">
+<input type="text" id="loginId" autocomplete="username" placeholder="رقم الهوية أو اسم المستخدم (مثل Guest)" onkeydown="if(event.key==='Enter') document.getElementById('loginPass').focus()" class="input-ctrl">
 </div>
 <div class="mb-5">
 <label class="field-label">كلمة المرور</label>
@@ -1734,7 +1750,7 @@ startApp();
 <span class="badge badge-emerald">مصادقة مشفّرة ✓</span>
 </div>
 <div class="grid-2 mb-3">
-<input type="text" id="newUserId" placeholder="رقم الهوية (اسم الدخول)" class="input-ctrl input-ctrl-sm">
+<input type="text" id="newUserId" placeholder="رقم الهوية أو اسم الدخول (مثل Guest)" class="input-ctrl input-ctrl-sm">
 <input type="text" id="newUserName" placeholder="الاسم الكامل" class="input-ctrl input-ctrl-sm">
 <input type="password" id="newUserPass" placeholder="كلمة المرور (6+ خانات)" class="input-ctrl input-ctrl-sm">
 <select id="newUserRole" class="select-ctrl select-ctrl-sm">
@@ -1745,6 +1761,7 @@ startApp();
 </div>
 <div class="flex flex-wrap gap-2 mb-3">
 <button type="button" id="addUserBtn" onclick="addUser()" class="btn btn-primary flex-1">إضافة مستخدم آمن</button>
+<button type="button" id="prefillGuestBtn" onclick="prefillGuestAccountForm()" class="btn btn-indigo" title="تعبئة بيانات حساب Guest بصلاحية تقارير فقط مع قفل تغيير كلمة المرور">👤 تجهيز Guest</button>
 <button type="button" id="repairUserBtn" onclick="repairExistingUserProfile()" class="btn btn-amber" title="إذا كان الحساب موجوداً في Firebase Auth وظهرت له رسالة لا يوجد ملف صلاحيات">🔧 ربط / إصلاح حساب</button>
 </div>
 <div class="overflow-x-auto">
@@ -1833,7 +1850,7 @@ let deferredPwaPrompt = null;
 let currentClientTxnId = '';
 let idleTimer = null;
 let lastIdleResetAt = 0;
-const APP_VERSION = 'v14';
+const APP_VERSION = 'v15';
 // حالة إعادة التسمية الجماعية
 let renameCtx = null;
 // حالة معاينة تسوية الأرقام التسلسلية
@@ -1856,11 +1873,27 @@ currentClientTxnId = generateClientTxnId();
 function generateRecordKey(recordId) {
 return `txn_${String(recordId).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
 }
+function normalizeLoginIdentifier(userId) {
+return toEnglishDigits(String(userId || '').replace(/[\u200E\u200F\u202A-\u202E]/g, '').trim());
+}
 function idToAuthEmail(userId) {
-const clean = toEnglishDigits(String(userId || '').trim()).toLowerCase();
+const clean = normalizeLoginIdentifier(userId).toLowerCase();
 if (!clean) return '';
 if (clean.includes('@')) return clean;
 return `${clean}@fuelapp.local`;
+}
+function isViewerRole() {
+return Boolean(currentUser && currentUser.role === 'viewer');
+}
+function isPasswordChangeLocked(userObj = currentUser) {
+if (!userObj) return true;
+return userObj.role === 'viewer' || userObj.lockPassword === true || normalizeLoginIdentifier(userObj.id).toLowerCase() === 'guest';
+}
+function canAccessTab(tabId) {
+if (!currentUser) return false;
+if (currentUser.role === 'admin') return ['input-tab', 'report-tab', 'audit-tab', 'settings-tab'].includes(tabId);
+if (currentUser.role === 'entry') return ['input-tab', 'report-tab'].includes(tabId);
+return tabId === 'report-tab';
 }
 function toEnglishDigits(input) {
 return String(input ?? '')
@@ -2122,9 +2155,11 @@ const d = toEnglishDigits(String((v && v.date) || ''));
 if (!d || d >= cutoffDate) fuelRecordByKey.delete(k);
 }
 }
+const viewerOnly = isViewerRole();
 if (rawVal && typeof rawVal === 'object') {
 Object.entries(rawVal).forEach(([fbKey, item]) => {
 if (!item || typeof item !== 'object') return;
+if (viewerOnly && item.isDeleted) return;
 fuelRecordByKey.set(fbKey, item);
 });
 }
@@ -2134,8 +2169,33 @@ return list;
 }
 function applyDeltaChild(fbKey, item) {
 if (!fbKey || !item || typeof item !== 'object') return;
+if (isViewerRole() && item.isDeleted) {
+if (fuelRecordByKey.has(fbKey)) {
+fuelRecordByKey.delete(fbKey);
+scheduleDeltaUiRefresh();
+}
+return;
+}
 fuelRecordByKey.set(fbKey, item);
 scheduleDeltaUiRefresh();
+}
+function purgeDeletedFromLocalCacheForViewer() {
+if (!isViewerRole()) return;
+let changed = false;
+for (const [k, v] of Array.from(fuelRecordByKey.entries())) {
+if (v && v.isDeleted) {
+fuelRecordByKey.delete(k);
+changed = true;
+}
+}
+if (changed) {
+rebuildFuelDataFromMap();
+scheduleIdbPersist();
+}
+const auditBody = document.getElementById('auditTableBody');
+if (auditBody) auditBody.innerHTML = '';
+const usersBody = document.getElementById('usersListTable');
+if (usersBody) usersBody.innerHTML = '';
 }
 function removeDeltaChild(fbKey) {
 if (!fbKey || !fuelRecordByKey.has(fbKey)) return;
@@ -2172,7 +2232,7 @@ banner.classList.remove('hidden');
 txt.innerHTML = `✓ تم تحميل الأرشيف الكامل لهذه الجلسة (<span class="en-num">${formatNumber(activeCount)}</span> حركة نشطة)`;
 actions.innerHTML = `<button type="button" onclick="returnToLiteScope()" class="btn btn-xs btn-outline">العودة لوضع 90 يوماً</button>`;
 banner.classList.remove('hidden');
-} else if (pref === 'all' && activeCount >= 400 && !archiveSuggestDismissed) {
+} else if (pref === 'all' && !isViewerRole() && activeCount >= 400 && !archiveSuggestDismissed) {
 txt.innerHTML = `💡 تجاوزت السجلات <span class="en-num">${formatNumber(activeCount)}</span> حركة — يمكنك تفعيل «وضع التوفير (آخر 90 يوماً)» لتسريع الهاتف على الإنترنت الضعيف`;
 actions.innerHTML = `<button type="button" onclick="enableLiteScopeQuick()" class="btn btn-xs btn-indigo">تفعيل التوفير</button><button type="button" onclick="dismissArchiveSuggest()" class="btn btn-xs btn-slate">لاحقاً</button>`;
 banner.classList.remove('hidden');
@@ -2740,6 +2800,9 @@ else if (e.key === 'Escape') cleanup(false);
 });
 }
 function openChangePassModal() {
+if (isPasswordChangeLocked()) {
+return showToast('تغيير كلمة المرور غير متاح لحسابات الاستعراض (Guest)', 'warn');
+}
 document.getElementById('cpCurrentPass').value = '';
 document.getElementById('cpNewPass').value = '';
 document.getElementById('cpConfirmPass').value = '';
@@ -2750,6 +2813,10 @@ function closeChangePassModal() {
 document.getElementById('changePassModal').classList.add('hidden');
 }
 async function submitChangeMyPassword() {
+if (isPasswordChangeLocked()) {
+closeChangePassModal();
+return showToast('تغيير كلمة المرور غير متاح لهذا الحساب', 'error');
+}
 const cur = document.getElementById('cpCurrentPass').value;
 const nw = document.getElementById('cpNewPass').value;
 const conf = document.getElementById('cpConfirmPass').value;
@@ -3322,7 +3389,8 @@ uid: profile.uid,
 id: profile.id || '',
 name: profile.name || '',
 role: profile.role || 'viewer',
-active: profile.active !== false
+active: profile.active !== false,
+lockPassword: Boolean(profile.lockPassword || profile.role === 'viewer')
 };
 localStorage.setItem('fuelCachedProfile', JSON.stringify(safe));
 } catch (_) {}
@@ -3467,7 +3535,10 @@ if (typeof window.fbOnChildAdded === 'function') {
 realtimeUnsubscribes.push(
 window.fbOnChildAdded(fuelQuery, (snap) => {
 if (!initialReconciled) {
-if (snap.exists()) fuelRecordByKey.set(snap.key, snap.val());
+if (snap.exists()) {
+const v = snap.val();
+if (!(isViewerRole() && v && v.isDeleted)) fuelRecordByKey.set(snap.key, v);
+}
 return;
 }
 deltaEventsCount++;
@@ -3654,7 +3725,7 @@ throw err;
 }
 }
 async function login() {
-const id = toEnglishDigits(document.getElementById('loginId').value.trim());
+const id = normalizeLoginIdentifier(document.getElementById('loginId').value);
 const pass = document.getElementById('loginPass').value;
 if (!id || !pass) return showToast('أدخل رقم الهوية وكلمة المرور', 'error');
 if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -3731,7 +3802,20 @@ if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
 detachRealtimeListeners();
 currentUser = null;
 cachedUserProfiles = [];
+fuelRecordByKey.clear();
+fuelKeyById.clear();
+cachedFuelData = [];
+hasInitialFuelSync = false;
+document.body.classList.remove('role-viewer');
+const viewerBadge = document.getElementById('viewerModeBadge');
+if (viewerBadge) viewerBadge.classList.add('hidden');
+const auditBody = document.getElementById('auditTableBody');
+if (auditBody) auditBody.innerHTML = '';
+const usersBody = document.getElementById('usersListTable');
+if (usersBody) usersBody.innerHTML = '';
 clearCachedProfile();
+try { localStorage.removeItem('fuelData'); localStorage.removeItem('fuelFormDraft'); } catch (_) {}
+idbSet('fuelDataMap', {}).catch(() => {});
 try { await window.fbSignOut(); } catch (_) {}
 ['input-tab', 'report-tab', 'audit-tab', 'settings-tab'].forEach(id => {
 const el = document.getElementById(id);
@@ -3757,6 +3841,17 @@ else { el.classList.add('hidden'); el.style.display = 'none'; }
 });
 }
 function setupUIBasedOnRole() {
+const viewerMode = isViewerRole();
+document.body.classList.toggle('role-viewer', viewerMode);
+const viewerBadge = document.getElementById('viewerModeBadge');
+if (viewerBadge) viewerBadge.classList.toggle('hidden', !viewerMode);
+const cpBtn = document.getElementById('btnOpenChangePass');
+if (cpBtn) {
+const locked = isPasswordChangeLocked();
+cpBtn.classList.toggle('hidden', locked);
+cpBtn.style.display = locked ? 'none' : '';
+}
+if (viewerMode) purgeDeletedFromLocalCacheForViewer();
 setNavBtnVisible('input-tab', false);
 setNavBtnVisible('audit-tab', false);
 setNavBtnVisible('settings-tab', false);
@@ -3784,10 +3879,10 @@ if (!initialUrlTabHandled) {
 initialUrlTabHandled = true;
 try {
 const reqTab = new URLSearchParams(location.search).get('tab');
-if (reqTab === 'input' && (currentUser.role === 'admin' || currentUser.role === 'entry')) defaultTab = 'input-tab';
+if (reqTab === 'input' && canAccessTab('input-tab')) defaultTab = 'input-tab';
 else if (reqTab === 'report') defaultTab = 'report-tab';
-else if (reqTab === 'audit' && currentUser.role === 'admin') defaultTab = 'audit-tab';
-else if (reqTab === 'settings' && currentUser.role === 'admin') defaultTab = 'settings-tab';
+else if (reqTab === 'audit' && canAccessTab('audit-tab')) defaultTab = 'audit-tab';
+else if (reqTab === 'settings' && canAccessTab('settings-tab')) defaultTab = 'settings-tab';
 if (reqTab && window.history && window.history.replaceState) {
 window.history.replaceState({}, document.title, location.pathname);
 }
@@ -3797,6 +3892,10 @@ switchTab(defaultTab);
 updateBackupReminderUI();
 }
 function switchTab(tabId) {
+if (currentUser && !canAccessTab(tabId)) {
+tabId = 'report-tab';
+showToast('صلاحية هذا الحساب مخصصة للاطلاع على التقارير فقط', 'warn');
+}
 activeTabId = tabId;
 ['input-tab', 'report-tab', 'audit-tab', 'settings-tab'].forEach(id => {
 const el = document.getElementById(id);
@@ -3861,7 +3960,7 @@ const actionBtn = isMe ? '-'
 return `
 <tr class="${isActive ? '' : 'row-danger-tint'}">
 <td><span class="en-num">${escapeEnHtml(u.id)}</span></td>
-<td class="font-semibold">${escapeHtml(u.name)}</td>
+<td class="font-semibold">${escapeHtml(u.name)}${(u.role === 'viewer' || u.lockPassword) ? ' <span class="text-xs-10 text-muted" title="كلمة المرور مقفولة ضد التغيير من الضيف">🔒</span>' : ''}</td>
 <td>${roleControl}</td>
 <td>${statusBadge}</td>
 <td>${actionBtn}</td>
@@ -3869,15 +3968,29 @@ return `
 `;
 }).join('');
 }
+function prefillGuestAccountForm() {
+if (!currentUser || currentUser.role !== 'admin') return;
+document.getElementById('newUserId').value = 'Guest';
+document.getElementById('newUserName').value = 'ضيف (تقارير فقط)';
+document.getElementById('newUserRole').value = 'viewer';
+const passEl = document.getElementById('newUserPass');
+if (passEl) { passEl.value = ''; passEl.focus(); }
+showToast('تم تجهيز بيانات Guest (تقارير فقط) — أدخل كلمة المرور ثم اضغط «إضافة مستخدم آمن»', 'info');
+}
+function isValidLoginUsername(rawId) {
+return /^[a-zA-Z0-9._-]{2,40}$/.test(rawId) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawId);
+}
 async function addUser() {
-const id = toEnglishDigits(document.getElementById('newUserId').value.trim());
+if (!currentUser || currentUser.role !== 'admin') return showToast('إدارة المستخدمين للمدير فقط', 'error');
+const id = normalizeLoginIdentifier(document.getElementById('newUserId').value);
 const name = document.getElementById('newUserName').value.trim();
 const pass = document.getElementById('newUserPass').value;
 const role = document.getElementById('newUserRole').value;
 if (!id || !name || !pass) return showToast('أكمل جميع بيانات المستخدم', 'error');
+if (!isValidLoginUsername(id)) return showToast('اسم الدخول يجب أن يحتوي على أحرف إنجليزية أو أرقام فقط بدون مسافات (مثل Guest أو رقم الهوية)', 'error');
 if (pass.length < 6) return showToast('كلمة المرور يجب أن تكون 6 خانات على الأقل', 'error');
-if (cachedUserProfiles.some(u => toEnglishDigits(String(u.id)) === id)) {
-return showToast('رقم الهوية موجود مسبقاً!', 'error');
+if (cachedUserProfiles.some(u => normalizeLoginIdentifier(u.id).toLowerCase() === id.toLowerCase())) {
+return showToast('اسم الدخول / رقم الهوية موجود مسبقاً!', 'error');
 }
 const btn = document.getElementById('addUserBtn');
 btn.disabled = true;
@@ -3885,9 +3998,10 @@ btn.textContent = 'جاري إنشاء الحساب المشفّر...';
 try {
 const email = idToAuthEmail(id);
 const res = await window.fbAdminProvisionUser(email, pass);
+const lockPassword = (role === 'viewer' || id.toLowerCase() === 'guest');
 const saved = await atomicCloudUpdate({
 [`userProfiles/${res.uid}`]: {
-uid: res.uid, id, name, role, active: true, email, createdAt: formatDateTimeEn()
+uid: res.uid, id, name, role, active: true, lockPassword, email, createdAt: formatDateTimeEn()
 }
 });
 if (saved) {
@@ -3896,13 +4010,13 @@ document.getElementById('newUserName').value = '';
 document.getElementById('newUserPass').value = '';
 await loadCloudToLocal();
 renderUsersTable();
-showToast(`تم إنشاء حساب "${name}" بنجاح`);
+showToast(`تم إنشاء حساب "${name}" (${id}) بنجاح${lockPassword ? ' مع قفل تغيير كلمة المرور' : ''}`);
 }
 } catch (err) {
 console.error(err);
 const code = err && err.code ? err.code : '';
 if (code === 'auth/email-already-in-use' || code === 'auth/invalid-credential') {
-alert('هذا الرقم مسجّل مسبقاً في Firebase Auth بكلمة مرور مختلفة.');
+alert('اسم الدخول هذا مسجّل مسبقاً في Firebase Auth بكلمة مرور مختلفة. إذا أردت ربطه بملف الصلاحيات أدخل كلمة مروره الحالية واضغط «🔧 ربط / إصلاح حساب».');
 } else {
 alert('تعذر إنشاء المستخدم: ' + code);
 }
@@ -3911,15 +4025,17 @@ btn.disabled = false;
 btn.textContent = 'إضافة مستخدم آمن';
 }
 }
-// أداة المدير لربط أو إصلاح ملف صلاحيات أي حساب موجود في Firebase Auth (مثل 802838904) بضغطة واحدة
+// أداة المدير لربط أو إصلاح ملف صلاحيات أي حساب موجود في Firebase Auth (مثل Guest أو 802838904) بضغطة واحدة
 async function repairExistingUserProfile() {
-const id = toEnglishDigits(document.getElementById('newUserId').value.trim());
+if (!currentUser || currentUser.role !== 'admin') return showToast('إدارة المستخدمين للمدير فقط', 'error');
+const id = normalizeLoginIdentifier(document.getElementById('newUserId').value);
 const name = document.getElementById('newUserName').value.trim();
 const pass = document.getElementById('newUserPass').value;
 const role = document.getElementById('newUserRole').value;
 if (!id || !name || !pass) {
-return showToast('أدخل رقم الهوية والاسم وكلمة المرور الحالية للحساب المراد ربطه وإصلاحه', 'warn');
+return showToast('أدخل اسم الدخول والاسم وكلمة المرور الحالية للحساب المراد ربطه وإصلاحه', 'warn');
 }
+if (!isValidLoginUsername(id)) return showToast('اسم الدخول يجب أن يحتوي على أحرف إنجليزية أو أرقام فقط بدون مسافات', 'error');
 if (pass.length < 6) return showToast('كلمة المرور يجب أن تكون 6 خانات على الأقل', 'error');
 const btn = document.getElementById('repairUserBtn');
 btn.disabled = true;
@@ -3927,6 +4043,7 @@ btn.textContent = 'جاري فحص وربط الحساب...';
 try {
 const email = idToAuthEmail(id);
 const res = await window.fbAdminProvisionUser(email, pass);
+const lockPassword = (role === 'viewer' || id.toLowerCase() === 'guest');
 const updates = {
 [`userProfiles/${res.uid}`]: {
 uid: res.uid,
@@ -3934,13 +4051,14 @@ id,
 name,
 role,
 active: true,
+lockPassword,
 email,
 repairedAt: formatDateTimeEn()
 }
 };
-// حذف أي سجل قديم لنفس رقم الهوية كان مربوطاً بـ UID مختلف خاطئ
+// حذف أي سجل قديم لنفس اسم الدخول كان مربوطاً بـ UID مختلف خاطئ
 cachedUserProfiles.forEach(u => {
-if (u && u.uid && u.uid !== res.uid && toEnglishDigits(String(u.id)) === id) {
+if (u && u.uid && u.uid !== res.uid && normalizeLoginIdentifier(u.id).toLowerCase() === id.toLowerCase()) {
 updates[`userProfiles/${u.uid}`] = null;
 }
 });
@@ -3967,12 +4085,20 @@ btn.textContent = '🔧 ربط / إصلاح حساب';
 }
 }
 async function changeUserRole(selectEl) {
+if (!currentUser || currentUser.role !== 'admin') return;
 const uid = selectEl.getAttribute('data-role-uid');
 if (!uid) return;
-const saved = await atomicCloudUpdate({ [`userProfiles/${uid}/role`]: selectEl.value });
+const nextRole = selectEl.value;
+const targetU = cachedUserProfiles.find(u => u && u.uid === uid);
+const lockPass = nextRole === 'viewer' || (targetU && normalizeLoginIdentifier(targetU.id).toLowerCase() === 'guest');
+const saved = await atomicCloudUpdate({
+[`userProfiles/${uid}/role`]: nextRole,
+[`userProfiles/${uid}/lockPassword`]: lockPass
+});
 if (saved) showToast('تم تحديث صلاحية المستخدم فورياً');
 }
 async function toggleUserActive(uid, nextActive) {
+if (!currentUser || currentUser.role !== 'admin') return;
 if (!confirm(`تأكيد ${nextActive ? 'تفعيل' : 'تعطيل'} هذا الحساب؟`)) return;
 const saved = await atomicCloudUpdate({ [`userProfiles/${uid}/active`]: nextActive });
 if (saved) {
@@ -3983,6 +4109,7 @@ showToast(nextActive ? 'تم تفعيل الحساب' : 'تم تعطيل الح�
 }
 // --- النسخ الاحتياطي والاستعادة الكاملة (مفاتيح txn_... + usedSerials) ---
 async function exportJsonBackup() {
+if (!currentUser || currentUser.role !== 'admin') return showToast('النسخ الاحتياطي للمدير فقط', 'error');
 if (isUsingLiteWindow()) await ensureFullArchiveLoaded();
 if (!(isRealtimeConnected && hasInitialFuelSync)) {
 const synced = await loadCloudToLocal();
@@ -4013,6 +4140,7 @@ updateBackupReminderUI();
 showToast(`تم تنزيل النسخة الاحتياطية (${formatNumber(fuelArr.length)} سجل)`);
 }
 async function restoreJsonBackup(event) {
+if (!currentUser || currentUser.role !== 'admin') { event.target.value = ''; return showToast('الاستعادة للمدير فقط', 'error'); }
 const file = event.target.files[0];
 if (!file) return;
 const reader = new FileReader();
@@ -4263,6 +4391,7 @@ btn.textContent = 'اعتماد التسوية وبناء القفل الدائ�
 }
 // --- فحص سلامة البيانات الحالية (مع روابط تعديل وحذف وتسوية مباشرة) ---
 async function runDataQualityAudit() {
+if (!currentUser || currentUser.role !== 'admin') return;
 if (isUsingLiteWindow()) await ensureFullArchiveLoaded();
 if (!(isRealtimeConnected && hasInitialFuelSync)) await loadCloudToLocal();
 const data = getFuelData().filter(r => r && !r.isDeleted);
@@ -4364,6 +4493,7 @@ listEl.innerHTML = items.map((item, i) => `
 `).join('');
 }
 async function addSetting(key, inputId) {
+if (!currentUser || currentUser.role !== 'admin') return showToast('الإعدادات للمدير فقط', 'error');
 const val = document.getElementById(inputId).value.trim();
 if (!val) return;
 if (!(isRealtimeConnected && hasInitialFuelSync)) {
@@ -4385,6 +4515,7 @@ showToast('تمت الإضافة بنجاح');
 }
 }
 async function deleteSetting(key, i) {
+if (!currentUser || currentUser.role !== 'admin') return showToast('الإعدادات للمدير فقط', 'error');
 const items = key === 'fuelTypes' ? [...getFuelTypes()] : [...getBeneficiaries()];
 const itemToDelete = items[i];
 if (!itemToDelete) return;
@@ -4408,6 +4539,7 @@ showToast('تم الحذف بنجاح');
 }
 }
 function openRenameSettingModal(key, index) {
+if (!currentUser || currentUser.role !== 'admin') return showToast('الإعدادات للمدير فقط', 'error');
 const items = key === 'fuelTypes' ? getFuelTypes() : getBeneficiaries();
 const oldName = items[index];
 if (!oldName) return;
@@ -4426,6 +4558,7 @@ renameCtx = null;
 document.getElementById('renameSettingModal').classList.add('hidden');
 }
 async function confirmBulkRename() {
+if (!currentUser || currentUser.role !== 'admin') return;
 if (!renameCtx) return;
 const newName = document.getElementById('renameSettingInput').value.trim();
 if (!newName) return showToast('أدخل الاسم الجديد', 'error');
@@ -4476,6 +4609,7 @@ btn.textContent = 'اعتماد التغيير للكل';
 // --- حفظ فردي ذري + Idempotency + usedSerials + serverTimestamp ---
 async function saveData(e) {
 e.preventDefault();
+if (!currentUser || (currentUser.role !== 'admin' && currentUser.role !== 'entry')) return showToast('هذا الحساب للاطلاع على التقارير فقط', 'error');
 if (isSavingData) return;
 const dateVal = toEnglishDigits(document.getElementById('dateInput').value);
 const benfVal = document.getElementById('beneficiaryInput').value;
@@ -4745,6 +4879,7 @@ window.scrollTo({ top: 0, behavior: 'smooth' });
 showToast('تم نسخ البيانات — راجع التاريخ والكمية ثم اضغط حفظ', 'info');
 }
 function initiateEdit(txnId) {
+if (!currentUser || currentUser.role !== 'admin') return showToast('صلاحية التعديل للمدير فقط', 'error');
 const record = getFuelData().find(r => r && String(r.id) === String(txnId) && !r.isDeleted);
 if (!record) return;
 if (activeTabId !== 'input-tab') {
@@ -4799,6 +4934,7 @@ setTimeout(() => window.scrollTo({ top: retCtx.scrollY || 0, behavior: 'smooth' 
 }
 }
 async function deleteRecord(txnId) {
+if (!currentUser || currentUser.role !== 'admin') return showToast('صلاحية الحذف للمدير فقط', 'error');
 const okPass = await verifyAdminPassword('تأكيد حذف معاملة', 'أدخل كلمة مرور المدير لحذف هذه المعاملة:');
 if (!okPass) return;
 if (!(isRealtimeConnected && hasInitialFuelSync && fuelKeyById.has(String(txnId)))) {
@@ -4869,6 +5005,7 @@ renderAuditTable();
 }
 // --- استيراد آمن لملف Excel (مع usedSerials + idempotency + validation) ---
 async function importExcelFile(event) {
+if (!currentUser || currentUser.role !== 'admin') { event.target.value = ''; return showToast('الاستيراد للمدير فقط', 'error'); }
 const file = event.target.files[0];
 if (!file) return;
 try { await ensureExcelLib(); } catch (_) {
@@ -5988,6 +6125,7 @@ return hay.includes(q);
 });
 }
 function renderAuditTable() {
+if (!currentUser || currentUser.role !== 'admin') { const tb = document.getElementById('auditTableBody'); if (tb) tb.innerHTML = ''; return; }
 const auditData = getAuditFilteredList();
 const tbody = document.getElementById('auditTableBody');
 if (!tbody) return;
