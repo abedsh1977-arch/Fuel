@@ -654,6 +654,53 @@ border-radius: 10px; padding: 8px 10px; font-size: 11px;
 }
 .diag-lbl { color: var(--text-muted); font-size: 10px; font-weight: 600; margin-bottom: 2px; }
 .diag-val { font-weight: 700; color: var(--text); word-break: break-word; }
+/* Phase 3: Unofficial Host Warning & Archive-on-Demand Strip */
+.host-warn-banner {
+background: #b45309;
+color: #ffffff;
+padding: 7px 12px;
+font-size: 11.5px;
+font-weight: 700;
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+justify-content: center;
+gap: 8px;
+text-align: center;
+}
+.host-warn-link {
+background: #ffffff;
+color: #92400e;
+padding: 3px 9px;
+border-radius: 7px;
+text-decoration: none;
+font-size: 11px;
+font-weight: 700;
+}
+.archive-strip {
+background: var(--indigo-soft);
+border: 1px solid var(--indigo-border);
+color: var(--indigo-text);
+border-radius: 12px;
+padding: 9px 12px;
+margin-bottom: 12px;
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+justify-content: space-between;
+gap: 8px;
+font-size: 11.5px;
+font-weight: 600;
+}
+.handover-date-inp {
+border: 1px solid #34d399;
+background: var(--surface);
+color: var(--text);
+border-radius: 8px;
+padding: 3px 7px;
+font-size: 11px;
+font-weight: 700;
+}
 /* Print-only Dashboard Mirror inside #printable-report */
 .print-only { display: none; }
 /* Tables */
@@ -843,6 +890,12 @@ get,
 child,
 update,
 onValue,
+onChildAdded,
+onChildChanged,
+onChildRemoved,
+query,
+orderByChild,
+startAt,
 runTransaction,
 serverTimestamp,
 goOffline,
@@ -896,6 +949,12 @@ window.fbGet = get;
 window.fbChild = child;
 window.fbUpdate = update;
 window.fbOnValue = onValue;
+window.fbOnChildAdded = onChildAdded;
+window.fbOnChildChanged = onChildChanged;
+window.fbOnChildRemoved = onChildRemoved;
+window.fbQuery = query;
+window.fbOrderByChild = orderByChild;
+window.fbStartAt = startAt;
 window.fbRunTransaction = runTransaction;
 window.fbServerTimestamp = serverTimestamp;
 window.fbSignInEmail = (email, pass) => signInWithEmailAndPassword(auth, email, pass);
@@ -1057,7 +1116,7 @@ startApp();
 <h1 class="truncate" style="line-height:1.15;">
 <span class="brand-title-short">المحروقات</span>
 <span class="brand-title-full">إدارة المحروقات (سحابي)</span>
-<span class="ver-pill en-num">v11</span>
+<span class="ver-pill en-num">v12</span>
 </h1>
 <div id="syncStatusText" class="sync-status-text">جاري التحقق...</div>
 </div>
@@ -1077,6 +1136,10 @@ startApp();
 <div id="pwaUpdateBanner" class="update-banner hidden no-print">
 <span>✨ يتوفر إصدار محدّث من التطبيق — حدّث الآن لتطابق الأداء</span>
 <button type="button" onclick="applyPwaUpdateNow()" class="btn btn-xs btn-outline" style="background:#ffffff; color:#0f766e;">تحديث الآن</button>
+</div>
+<div id="unofficialHostBanner" class="host-warn-banner hidden no-print">
+<span>⚠️ أنت تفتح التطبيق من رابط غير رسمي — استخدم الرابط الرسمي المعتمد لتجنب تضارب الكاش والجلسات</span>
+<a href="https://abedsh1977-arch.github.io/" class="host-warn-link">فتح الرابط الرسمي</a>
 </div>
 <!-- شاشة تسجيل الدخول -->
 <div id="login-screen" class="login-wrap no-print">
@@ -1194,7 +1257,10 @@ startApp();
 <h3 class="text-sm font-bold">📋 إغلاق اليوم (<span id="handoverDateLabel" class="en-num">-</span>)</h3>
 <div id="handoverMetaLabel" class="text-xs-11">لا توجد شحنات مسجّلة اليوم بعد</div>
 </div>
-<button type="button" onclick="copyDailyHandoverWhatsapp()" class="btn btn-xs btn-emerald shrink-0">💬 نسخ إغلاق اليوم</button>
+<div class="flex items-center gap-1.5 shrink-0">
+<input type="date" id="handoverDateInput" onchange="renderDailyHandover()" title="اختر تاريخ الإغلاق (افتراضياً اليوم)" class="handover-date-inp">
+<button type="button" onclick="copyDailyHandoverWhatsapp()" class="btn btn-xs btn-emerald shrink-0">💬 نسخ الإغلاق</button>
+</div>
 </div>
 <div id="dailyHandoverList"></div>
 </div>
@@ -1209,6 +1275,11 @@ startApp();
 </section>
 <!-- تبويب التقارير -->
 <section id="report-tab" class="hidden" style="display:none;">
+<!-- شريط نطاق المزامنة والأرشيف عند الطلب (Phase 3) -->
+<div id="archiveScopeBanner" class="archive-strip hidden no-print">
+<span id="archiveScopeText"></span>
+<div id="archiveScopeActions" class="flex gap-1.5 shrink-0"></div>
+</div>
 <!-- لوحة المؤشرات السريعة + رسوم مرمّزة بالألوان ودليل واضح -->
 <div class="mb-4 no-print">
 <div class="flex justify-between items-center mb-2 px-2">
@@ -1309,7 +1380,7 @@ startApp();
 <div class="grid-2-md-3 mb-3">
 <div>
 <label class="field-label">من تاريخ</label>
-<input type="date" id="startDate" onchange="clearActiveDatePreset()" class="input-ctrl input-ctrl-sm">
+<input type="date" id="startDate" onchange="onReportDateFilterChange()" class="input-ctrl input-ctrl-sm">
 </div>
 <div>
 <label class="field-label">إلى تاريخ</label>
@@ -1552,10 +1623,17 @@ startApp();
 <button type="button" id="btnClearAppCache" onclick="clearAppCacheAndReload()" class="btn btn-sm btn-amber flex-1">🧹 تحديث الكاش والتطبيق</button>
 </div>
 </div>
-<!-- تفضيلات الأمان والمظهر -->
+<!-- تفضيلات الأمان والمظهر ونطاق المزامنة -->
 <div class="card card-sm mb-4">
-<h2 class="text-sm font-bold section-divider">تفضيلات الأمان والمظهر (لهذا الجهاز)</h2>
-<div class="grid-1-md-2">
+<h2 class="text-sm font-bold section-divider">تفضيلات الأمان والمظهر والأداء (لهذا الجهاز)</h2>
+<div class="grid-1-md-2 mb-3">
+<div>
+<label class="field-label">نطاق المزامنة وتوفير الإنترنت</label>
+<select id="syncScopeSelect" onchange="onSyncScopeChange()" class="select-ctrl select-ctrl-sm">
+<option value="all" selected>جميع السجلات (افتراضي • مزامنة تفاضلية)</option>
+<option value="90d">⚡ وضع التوفير: آخر 90 يوماً + الأرشيف عند الطلب</option>
+</select>
+</div>
 <div>
 <label class="field-label">تسجيل خروج تلقائي عند الخمول</label>
 <select id="idleTimeoutSelect" onchange="saveUiPrefs(); resetIdleTimer();" class="select-ctrl select-ctrl-sm">
@@ -1565,10 +1643,10 @@ startApp();
 <option value="60">بعد 60 دقيقة</option>
 </select>
 </div>
-<div class="flex items-center justify-between" style="padding-top:18px;">
+</div>
+<div class="flex items-center justify-between border-top-soft">
 <span class="text-xs font-bold text-soft">الوضع الليلي للواجهة</span>
 <button type="button" id="settingsDarkToggleBtn" onclick="toggleDarkMode()" class="btn btn-sm btn-outline">تبديل المظهر</button>
-</div>
 </div>
 </div>
 <!-- إدارة المستخدمين -->
@@ -1649,6 +1727,16 @@ let cachedFuelData = []; // ذاكرة مؤقتة داخل التطبيق لتج
 let cachedBeneficiaries = [];
 let cachedFuelTypes = [];
 let fuelKeyById = new Map();
+let fuelRecordByKey = new Map(); // خريطة تفاضلية O(1) لمزامنة Delta Sync
+let fuelIdbHandle = null;
+let storageEngineMode = 'localStorage';
+let estimatedIdbKb = 0;
+let idbPersistTimer = null;
+let deltaUiTimer = null;
+let deltaEventsCount = 0;
+let isFullArchiveLoaded = false;
+let archiveSuggestDismissed = false;
+const OFFICIAL_HOST = 'abedsh1977-arch.github.io';
 let isSavingData = false;
 let isExporting = false;
 let isRealtimeConnected = false;
@@ -1667,7 +1755,7 @@ let deferredPwaPrompt = null;
 let currentClientTxnId = '';
 let idleTimer = null;
 let lastIdleResetAt = 0;
-const APP_VERSION = 'v11';
+const APP_VERSION = 'v12';
 // حالة إعادة التسمية الجماعية
 let renameCtx = null;
 // حالة معاينة تسوية الأرقام التسلسلية
@@ -1763,14 +1851,168 @@ const u = String(unitStr || '').trim();
 if (u === 'لتر' || u === 'طن' || u === 'كوب') return u;
 return getExpectedUnitForType(typeStr);
 }
-// --- الذاكرة المؤقتة السريعة للبيانات (تجنب JSON.parse المتكرر) ---
+// --- محرك التخزين غير المتزامن IndexedDB + خريطة المزامنة التفاضلية (Phase 3) ---
+function openFuelIdb() {
+if (fuelIdbHandle) return Promise.resolve(fuelIdbHandle);
+if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+return new Promise((resolve) => {
+try {
+const req = indexedDB.open('fuel-app-idb', 1);
+req.onupgradeneeded = (e) => {
+const db = e.target.result;
+if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+};
+req.onsuccess = (e) => {
+fuelIdbHandle = e.target.result;
+storageEngineMode = 'IndexedDB ✓';
+resolve(fuelIdbHandle);
+};
+req.onerror = () => resolve(null);
+} catch (_) { resolve(null); }
+});
+}
+async function idbGet(key) {
+const db = await openFuelIdb();
+if (!db) return null;
+return new Promise((resolve) => {
+try {
+const tx = db.transaction('kv', 'readonly');
+const req = tx.objectStore('kv').get(key);
+req.onsuccess = () => resolve(req.result === undefined ? null : req.result);
+req.onerror = () => resolve(null);
+} catch (_) { resolve(null); }
+});
+}
+async function idbSet(key, val) {
+const db = await openFuelIdb();
+if (!db) return false;
+return new Promise((resolve) => {
+try {
+const tx = db.transaction('kv', 'readwrite');
+tx.objectStore('kv').put(val, key);
+tx.oncomplete = () => resolve(true);
+tx.onerror = () => resolve(false);
+} catch (_) { resolve(false); }
+});
+}
+function getPreferredSyncScope() {
+try {
+const s = localStorage.getItem('fuelSyncScope');
+return s === '90d' ? '90d' : 'all';
+} catch (_) { return 'all'; }
+}
+function getArchiveCutoffDate() {
+return shiftDateStr(getTodayString(), -90);
+}
+function isUsingLiteWindow() {
+return getPreferredSyncScope() === '90d' && !isFullArchiveLoaded;
+}
+function checkOfficialHostWarning() {
+const banner = document.getElementById('unofficialHostBanner');
+if (!banner) return;
+const h = String(location.hostname || '').toLowerCase();
+const isLocal = !h || h === 'localhost' || h === '127.0.0.1';
+const isOfficial = h === OFFICIAL_HOST;
+banner.classList.toggle('hidden', isLocal || isOfficial);
+}
+function rebuildFuelDataFromMap() {
+fuelKeyById.clear();
+const list = [];
+fuelRecordByKey.forEach((item, fbKey) => {
+if (!item || typeof item !== 'object') return;
+const recId = String(item.id || fbKey);
+fuelKeyById.set(recId, fbKey);
+list.push(item);
+});
+cachedFuelData = list;
+return list;
+}
+function serializeFuelMapObject() {
+const obj = {};
+fuelRecordByKey.forEach((v, k) => { obj[k] = v; });
+return obj;
+}
+function scheduleIdbPersist() {
+clearTimeout(idbPersistTimer);
+idbPersistTimer = setTimeout(async () => {
+const mapObj = serializeFuelMapObject();
+const approxBytes = JSON.stringify(mapObj).length * 2;
+estimatedIdbKb = Math.max(1, Math.round(approxBytes / 1024));
+const ok = await idbSet('fuelDataMap', mapObj);
+if (ok) {
+try { localStorage.removeItem('fuelData'); } catch (_) {}
+} else {
+storageEngineMode = 'localStorage (احتياطي)';
+try { localStorage.setItem('fuelData', JSON.stringify(cachedFuelData)); } catch (_) {}
+}
+}, 220);
+}
+async function persistMetaList(key, arr) {
+const clean = [...new Set((arr || []).filter(Boolean))];
+if (key === 'fuelTypes') cachedFuelTypes = clean;
+else if (key === 'beneficiaries') cachedBeneficiaries = clean;
+const ok = await idbSet(key, clean);
+try { localStorage.setItem(key, JSON.stringify(clean)); } catch (_) {}
+return ok;
+}
+async function hydrateLocalDataFromIdb() {
+const db = await openFuelIdb();
+if (db) {
+const [idbFuel, idbBenfs, idbTypes] = await Promise.all([
+idbGet('fuelDataMap'),
+idbGet('beneficiaries'),
+idbGet('fuelTypes')
+]);
+if (idbFuel && typeof idbFuel === 'object' && Object.keys(idbFuel).length > 0) {
+fuelRecordByKey.clear();
+Object.entries(idbFuel).forEach(([k, v]) => {
+if (v && typeof v === 'object') fuelRecordByKey.set(k, v);
+});
+rebuildFuelDataFromMap();
+estimatedIdbKb = Math.max(1, Math.round((JSON.stringify(idbFuel).length * 2) / 1024));
+} else {
+// ترحيل تلقائي لمرة واحدة من localStorage القديم إلى IndexedDB دون أي فقدان
+try {
+const legacyRaw = localStorage.getItem('fuelData');
+if (legacyRaw) {
+const parsed = JSON.parse(legacyRaw);
+if (Array.isArray(parsed) && parsed.length > 0) {
+fuelRecordByKey.clear();
+parsed.forEach((item, idx) => {
+if (!item || typeof item !== 'object') return;
+const k = generateRecordKey(item.id || `legacy_${idx}`);
+fuelRecordByKey.set(k, item);
+});
+rebuildFuelDataFromMap();
+scheduleIdbPersist();
+}
+}
+} catch (_) {}
+}
+if (Array.isArray(idbBenfs) && idbBenfs.length > 0) cachedBeneficiaries = [...new Set(idbBenfs.filter(Boolean))];
+if (Array.isArray(idbTypes) && idbTypes.length > 0) cachedFuelTypes = [...new Set(idbTypes.filter(Boolean))];
+}
+// احتياطي القراءة من localStorage للقوائم الصغيرة
+if (cachedBeneficiaries.length === 0) getBeneficiaries();
+if (cachedFuelTypes.length === 0) getFuelTypes();
+if (cachedFuelData.length === 0) getFuelData();
+return cachedFuelData.length > 0;
+}
 function getFuelData() {
 if (cachedFuelData.length > 0) return cachedFuelData;
+if (fuelRecordByKey.size > 0) return rebuildFuelDataFromMap();
 try {
 const raw = localStorage.getItem('fuelData');
 if (raw) {
 const parsed = JSON.parse(raw);
-if (Array.isArray(parsed)) cachedFuelData = parsed.filter(Boolean);
+if (Array.isArray(parsed)) {
+fuelRecordByKey.clear();
+parsed.forEach((item, idx) => {
+if (!item || typeof item !== 'object') return;
+fuelRecordByKey.set(generateRecordKey(item.id || `ls_${idx}`), item);
+});
+return rebuildFuelDataFromMap();
+}
 }
 } catch (_) {}
 return cachedFuelData;
@@ -1791,22 +2033,142 @@ if (Array.isArray(parsed)) cachedFuelTypes = [...new Set(parsed.filter(Boolean))
 } catch (_) {}
 return cachedFuelTypes;
 }
-function ingestFuelDataSnapshot(rawVal) {
-fuelKeyById.clear();
-const list = [];
+function ingestFuelDataSnapshot(rawVal, replaceMode = 'all', cutoffDate = '') {
+if (replaceMode === 'all') {
+fuelRecordByKey.clear();
+} else if (replaceMode === 'window' && cutoffDate) {
+// حذف أي سجلات قديمة ضمن النافذة الزمنية اختفت أثناء الانقطاع، مع الإبقاء على الأرشيف الأقدم إن وجد
+for (const [k, v] of Array.from(fuelRecordByKey.entries())) {
+const d = toEnglishDigits(String((v && v.date) || ''));
+if (!d || d >= cutoffDate) fuelRecordByKey.delete(k);
+}
+}
 if (rawVal && typeof rawVal === 'object') {
 Object.entries(rawVal).forEach(([fbKey, item]) => {
 if (!item || typeof item !== 'object') return;
-const recId = String(item.id || fbKey);
-fuelKeyById.set(recId, fbKey);
-list.push(item);
+fuelRecordByKey.set(fbKey, item);
 });
 }
-cachedFuelData = list;
-try {
-localStorage.setItem('fuelData', JSON.stringify(list));
-} catch (_) {}
+const list = rebuildFuelDataFromMap();
+scheduleIdbPersist();
 return list;
+}
+function applyDeltaChild(fbKey, item) {
+if (!fbKey || !item || typeof item !== 'object') return;
+fuelRecordByKey.set(fbKey, item);
+scheduleDeltaUiRefresh();
+}
+function removeDeltaChild(fbKey) {
+if (!fbKey || !fuelRecordByKey.has(fbKey)) return;
+fuelRecordByKey.delete(fbKey);
+scheduleDeltaUiRefresh();
+}
+function scheduleDeltaUiRefresh() {
+clearTimeout(deltaUiTimer);
+deltaUiTimer = setTimeout(() => {
+rebuildFuelDataFromMap();
+scheduleIdbPersist();
+if (!currentUser) return;
+populateAddedByFilter();
+updateArchiveScopeBanner();
+if (activeTabId === 'report-tab') renderCurrentReportView();
+else if (activeTabId === 'input-tab') { renderDailyHandover(); renderRecentEntries(); }
+else if (activeTabId === 'audit-tab') renderAuditTable();
+else if (activeTabId === 'settings-tab') renderSystemDiagnostics();
+}, 120);
+}
+function updateArchiveScopeBanner() {
+const banner = document.getElementById('archiveScopeBanner');
+const txt = document.getElementById('archiveScopeText');
+const actions = document.getElementById('archiveScopeActions');
+if (!banner || !txt || !actions) return;
+const pref = getPreferredSyncScope();
+const activeCount = getFuelData().filter(r => r && !r.isDeleted).length;
+if (pref === '90d' && !isFullArchiveLoaded) {
+const cutoff = getArchiveCutoffDate();
+txt.innerHTML = `⚡ <b>وضع التوفير النشط:</b> مزامنة تفاضلية لآخر <span class="en-num">90</span> يوماً (من <span class="en-num">${cutoff}</span>) — السجلات الأقدم محفوظة في الأرشيف`;
+actions.innerHTML = `<button type="button" onclick="loadFullArchiveNow()" class="btn btn-xs btn-indigo">📦 تحميل الأرشيف الكامل</button>`;
+banner.classList.remove('hidden');
+} else if (pref === '90d' && isFullArchiveLoaded) {
+txt.innerHTML = `✓ تم تحميل الأرشيف الكامل لهذه الجلسة (<span class="en-num">${formatNumber(activeCount)}</span> حركة نشطة)`;
+actions.innerHTML = `<button type="button" onclick="returnToLiteScope()" class="btn btn-xs btn-outline">العودة لوضع 90 يوماً</button>`;
+banner.classList.remove('hidden');
+} else if (pref === 'all' && activeCount >= 400 && !archiveSuggestDismissed) {
+txt.innerHTML = `💡 تجاوزت السجلات <span class="en-num">${formatNumber(activeCount)}</span> حركة — يمكنك تفعيل «وضع التوفير (آخر 90 يوماً)» لتسريع الهاتف على الإنترنت الضعيف`;
+actions.innerHTML = `<button type="button" onclick="enableLiteScopeQuick()" class="btn btn-xs btn-indigo">تفعيل التوفير</button><button type="button" onclick="dismissArchiveSuggest()" class="btn btn-xs btn-slate">لاحقاً</button>`;
+banner.classList.remove('hidden');
+} else {
+banner.classList.add('hidden');
+}
+}
+function dismissArchiveSuggest() {
+archiveSuggestDismissed = true;
+updateArchiveScopeBanner();
+}
+function enableLiteScopeQuick() {
+const sel = document.getElementById('syncScopeSelect');
+if (sel) sel.value = '90d';
+onSyncScopeChange();
+}
+async function onSyncScopeChange() {
+const sel = document.getElementById('syncScopeSelect');
+const nextScope = (sel && sel.value === '90d') ? '90d' : 'all';
+try { localStorage.setItem('fuelSyncScope', nextScope); } catch (_) {}
+saveUiPrefs();
+isFullArchiveLoaded = (nextScope === 'all');
+if (nextScope === '90d') {
+const cutoff = getArchiveCutoffDate();
+for (const [k, v] of Array.from(fuelRecordByKey.entries())) {
+const d = toEnglishDigits(String((v && v.date) || ''));
+if (d && d < cutoff) fuelRecordByKey.delete(k);
+}
+rebuildFuelDataFromMap();
+scheduleIdbPersist();
+}
+if (currentUser) {
+attachRealtimeListeners();
+await loadCloudToLocal(nextScope === 'all');
+}
+updateArchiveScopeBanner();
+if (activeTabId === 'report-tab') renderCurrentReportView();
+else if (activeTabId === 'settings-tab') renderSystemDiagnostics();
+showToast(nextScope === '90d'
+? `تم تفعيل وضع التوفير (آخر 90 يوماً من ${getArchiveCutoffDate()})`
+: 'تم التبديل إلى مزامنة جميع السجلات (تفاضلياً)', 'info');
+}
+async function loadFullArchiveNow() {
+if (isFullArchiveLoaded && hasInitialFuelSync) return true;
+showToast('جاري تحميل الأرشيف الكامل من السحابة...', 'info');
+isFullArchiveLoaded = true;
+const ok = await loadCloudToLocal(true);
+if (ok) {
+attachRealtimeListeners();
+updateArchiveScopeBanner();
+if (activeTabId === 'report-tab') renderCurrentReportView();
+showToast(`تم تحميل الأرشيف الكامل (${formatNumber(getFuelData().filter(r => r && !r.isDeleted).length)} حركة نشطة)`);
+return true;
+}
+isFullArchiveLoaded = false;
+showToast('تعذر تحميل الأرشيف الكامل — تحقق من الاتصال', 'warn');
+return false;
+}
+async function ensureFullArchiveLoaded() {
+if (!isUsingLiteWindow()) return true;
+return await loadFullArchiveNow();
+}
+async function returnToLiteScope() {
+isFullArchiveLoaded = false;
+const cutoff = getArchiveCutoffDate();
+for (const [k, v] of Array.from(fuelRecordByKey.entries())) {
+const d = toEnglishDigits(String((v && v.date) || ''));
+if (d && d < cutoff) fuelRecordByKey.delete(k);
+}
+rebuildFuelDataFromMap();
+scheduleIdbPersist();
+if (currentUser) attachRealtimeListeners();
+updateArchiveScopeBanner();
+if (activeTabId === 'report-tab') renderCurrentReportView();
+showToast('تمت العودة لوضع التوفير (آخر 90 يوماً)', 'info');
 }
 // --- PWA Service Worker + إشعار تلقائي عند توفر تحديث جديد ---
 function showPwaUpdateBanner(worker) {
@@ -1905,7 +2267,8 @@ includeDashboard: Boolean(document.getElementById('optIncludeDashboard')?.checke
 showComparison: Boolean(document.getElementById('optShowComparison')?.checked),
 pageSize: document.getElementById('pageSizeSelect')?.value || '50',
 pdfQuality: document.getElementById('pdfQualitySelect')?.value || 'balanced',
-idleMinutes: document.getElementById('idleTimeoutSelect')?.value || '0'
+idleMinutes: document.getElementById('idleTimeoutSelect')?.value || '0',
+syncScope: document.getElementById('syncScopeSelect')?.value || getPreferredSyncScope()
 };
 localStorage.setItem('fuelUiPrefs', JSON.stringify(prefs));
 localStorage.setItem('fuelPdfQuality', prefs.pdfQuality);
@@ -1934,6 +2297,9 @@ const pq = document.getElementById('pdfQualitySelect');
 if (pq && ['lite', 'balanced', 'high'].includes(p.pdfQuality)) pq.value = p.pdfQuality;
 const it = document.getElementById('idleTimeoutSelect');
 if (it && ['0', '15', '30', '60'].includes(String(p.idleMinutes))) it.value = String(p.idleMinutes);
+const sc = document.getElementById('syncScopeSelect');
+const savedScope = p.syncScope || getPreferredSyncScope();
+if (sc && (savedScope === 'all' || savedScope === '90d')) sc.value = savedScope;
 } else {
 const savedQ = localStorage.getItem('fuelPdfQuality');
 const pq = document.getElementById('pdfQualitySelect');
@@ -2790,14 +3156,14 @@ if (btn) { btn.disabled = false; btn.textContent = '🚀 إرسال الكل ا�
 }
 }
 // قراءة مباشرة عبر HTTPS REST API الموثّق بـ ID Token (أسرع وأكثر ثباتاً من WebSocket على الإنترنت الضعيف)
-async function fetchCloudRest(path, timeoutMs = 12000) {
+async function fetchCloudRest(path, timeoutMs = 12000, extraQuery = '') {
 if (!window.fbDbUrl || typeof window.fbGetIdToken !== 'function') {
 return { ok: false, exists: false, data: null, raw: null, reason: 'no_auth' };
 }
 const token = await promiseWithTimeout(window.fbGetIdToken(false), Math.min(8000, timeoutMs));
 if (!token) return { ok: false, exists: false, data: null, raw: null, reason: 'no_auth' };
 const cleanPath = String(path || '').replace(/^\/+|\/+$/g, '');
-const url = `${window.fbDbUrl}/${cleanPath}.json?auth=${encodeURIComponent(token)}`;
+const url = `${window.fbDbUrl}/${cleanPath}.json?auth=${encodeURIComponent(token)}${extraQuery ? '&' + extraQuery : ''}`;
 const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
 const timer = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (_) {} }, timeoutMs);
 try {
@@ -2918,24 +3284,32 @@ if (!done) { done = true; clearTimeout(timer); resolve(ok); }
 });
 });
 }
-async function loadCloudToLocal() {
+async function loadCloudToLocal(forceFull = false) {
 window.setSyncStatus('syncing', 'جاري المزامنة...');
+const useLite = !forceFull && isUsingLiteWindow();
+const cutoff = useLite ? getArchiveCutoffDate() : '';
+const fuelPromise = useLite
+? fetchCloudRest('fuelData', 12000, `orderBy=${encodeURIComponent('"date"')}&startAt=${encodeURIComponent(`"${cutoff}"`)}`)
+: getCloudData('fuelData');
 const [resFuelTypes, resBenfs, resFuelData] = await Promise.all([
 getCloudData('fuelTypes'),
 getCloudData('beneficiaries'),
-getCloudData('fuelData')
+fuelPromise
 ]);
 const allOk = resFuelTypes.ok && resBenfs.ok && resFuelData.ok;
 if (resFuelTypes.ok && resFuelTypes.exists && Array.isArray(resFuelTypes.data) && resFuelTypes.data.length > 0) {
-cachedFuelTypes = [...new Set(resFuelTypes.data.filter(Boolean))];
-try { localStorage.setItem('fuelTypes', JSON.stringify(cachedFuelTypes)); } catch (_) {}
+persistMetaList('fuelTypes', resFuelTypes.data);
 }
 if (resBenfs.ok && resBenfs.exists && Array.isArray(resBenfs.data) && resBenfs.data.length > 0) {
-cachedBeneficiaries = [...new Set(resBenfs.data.filter(Boolean))];
-try { localStorage.setItem('beneficiaries', JSON.stringify(cachedBeneficiaries)); } catch (_) {}
+persistMetaList('beneficiaries', resBenfs.data);
 }
-if (resFuelData.ok && resFuelData.exists) {
-ingestFuelDataSnapshot(resFuelData.raw);
+if (resFuelData.ok) {
+if (resFuelData.exists) {
+ingestFuelDataSnapshot(resFuelData.raw, useLite ? 'window' : 'all', cutoff);
+} else if (!useLite) {
+ingestFuelDataSnapshot({}, 'all', '');
+}
+if (!useLite) isFullArchiveLoaded = true;
 hasInitialFuelSync = true;
 }
 if (currentUser && currentUser.role === 'admin') {
@@ -2977,38 +3351,68 @@ if (getPendingOutbox().length > 0) flushPendingOutbox(true);
 }
 })
 );
+// المزامنة التفاضلية الحقيقية (Delta Sync): يستمع للتغييرات الفردية فقط (إضافة/تعديل/حذف) بدلاً من سحب الجدول كاملاً
+const liteWindow = isUsingLiteWindow();
+const cutoffDate = liteWindow ? getArchiveCutoffDate() : '';
+const baseFuelRef = window.fbRef(window.fbDb, 'fuelData');
+const fuelQuery = (liteWindow && typeof window.fbQuery === 'function')
+? window.fbQuery(baseFuelRef, window.fbOrderByChild('date'), window.fbStartAt(cutoffDate))
+: baseFuelRef;
+let initialReconciled = false;
 realtimeUnsubscribes.push(
-window.fbOnValue(window.fbRef(window.fbDb, 'fuelData'), (snapshot) => {
-if (snapshot.exists()) {
-ingestFuelDataSnapshot(snapshot.val());
-} else {
-fuelKeyById.clear();
-cachedFuelData = [];
-try { localStorage.setItem('fuelData', '[]'); } catch (_) {}
-}
+window.fbOnValue(fuelQuery, (snapshot) => {
+initialReconciled = true;
+ingestFuelDataSnapshot(snapshot.exists() ? snapshot.val() : {}, liteWindow ? 'window' : 'all', cutoffDate);
 hasInitialFuelSync = true;
 resolveInitialFuelSyncWaiters(true);
 window.setSyncStatus('ok', `متصل آمن • ${formatTimeShortEn()}`);
 if (!currentUser) return;
 populateAddedByFilter();
+updateArchiveScopeBanner();
 if (activeTabId === 'report-tab') renderCurrentReportView();
 else if (activeTabId === 'input-tab') { renderDailyHandover(); renderRecentEntries(); }
 else if (activeTabId === 'audit-tab') renderAuditTable();
 else if (activeTabId === 'settings-tab') renderSystemDiagnostics();
 }, (err) => {
-console.error('Realtime fuelData error:', err);
+console.error('Initial fuelData sync error:', err);
 resolveInitialFuelSyncWaiters(false);
 window.setSyncStatus('error', 'انقطع التزامن');
-})
+}, { onlyOnce: true })
 );
+if (typeof window.fbOnChildAdded === 'function') {
+realtimeUnsubscribes.push(
+window.fbOnChildAdded(fuelQuery, (snap) => {
+if (!initialReconciled) {
+if (snap.exists()) fuelRecordByKey.set(snap.key, snap.val());
+return;
+}
+deltaEventsCount++;
+applyDeltaChild(snap.key, snap.val());
+window.setSyncStatus('ok', `متصل آمن • ${formatTimeShortEn()}`);
+}, (err) => console.error('Delta add error:', err))
+);
+realtimeUnsubscribes.push(
+window.fbOnChildChanged(fuelQuery, (snap) => {
+deltaEventsCount++;
+applyDeltaChild(snap.key, snap.val());
+window.setSyncStatus('ok', `متصل آمن • ${formatTimeShortEn()}`);
+}, (err) => console.error('Delta change error:', err))
+);
+realtimeUnsubscribes.push(
+window.fbOnChildRemoved(fuelQuery, (snap) => {
+deltaEventsCount++;
+removeDeltaChild(snap.key);
+window.setSyncStatus('ok', `متصل آمن • ${formatTimeShortEn()}`);
+}, (err) => console.error('Delta remove error:', err))
+);
+}
 realtimeUnsubscribes.push(
 window.fbOnValue(window.fbRef(window.fbDb, 'beneficiaries'), (snapshot) => {
 if (!snapshot.exists()) return;
 let val = snapshot.val();
 if (val && typeof val === 'object' && !Array.isArray(val)) val = Object.values(val);
 if (Array.isArray(val) && val.length > 0) {
-cachedBeneficiaries = [...new Set(val.filter(Boolean))];
-try { localStorage.setItem('beneficiaries', JSON.stringify(cachedBeneficiaries)); } catch (_) {}
+persistMetaList('beneficiaries', val);
 if (currentUser) {
 updateSelectOptions(true, true);
 if (activeTabId === 'settings-tab') renderSettingsList('beneficiaries', 'beneficiariesList');
@@ -3022,8 +3426,7 @@ if (!snapshot.exists()) return;
 let val = snapshot.val();
 if (val && typeof val === 'object' && !Array.isArray(val)) val = Object.values(val);
 if (Array.isArray(val) && val.length > 0) {
-cachedFuelTypes = [...new Set(val.filter(Boolean))];
-try { localStorage.setItem('fuelTypes', JSON.stringify(cachedFuelTypes)); } catch (_) {}
+persistMetaList('fuelTypes', val);
 if (currentUser) {
 updateSelectOptions(true, true);
 if (activeTabId === 'settings-tab') renderSettingsList('fuelTypes', 'fuelTypesList');
@@ -3069,10 +3472,14 @@ try {
 localStorage.removeItem('loggedInUser');
 localStorage.removeItem('appUsers');
 } catch (_) {}
+checkOfficialHostWarning();
 restoreUiPrefs();
+await hydrateLocalDataFromIdb();
 resetClientTxnId();
 document.getElementById('dateInput').value = getTodayString();
 document.getElementById('trucksInput').value = "1";
+const hDate = document.getElementById('handoverDateInput');
+if (hDate) hDate.value = getTodayString();
 try {
 const fbUser = await window.waitForInitialAuth();
 if (fbUser && !fbUser.isAnonymous) {
@@ -3110,7 +3517,7 @@ const profRes = await fetchUserProfileReliable(fbUser.uid);
 if (profRes.ok && profRes.exists && profRes.raw && profRes.raw.active !== false) {
 currentUser = { ...profRes.raw, uid: fbUser.uid };
 saveCachedProfile(currentUser);
-const hasCachedFuel = Boolean(localStorage.getItem('fuelData'));
+const hasCachedFuel = cachedFuelData.length > 0 || Boolean(localStorage.getItem('fuelData'));
 attachRealtimeListeners();
 if (!hasCachedFuel) {
 window.setSyncStatus('syncing', 'جاري جلب البيانات...');
@@ -3209,7 +3616,7 @@ return showToast('هذا الحساب معطّل من قبل مدير النظا
 }
 currentUser = { ...profRes.raw, uid };
 saveCachedProfile(currentUser);
-const hasCachedFuel = Boolean(localStorage.getItem('fuelData'));
+const hasCachedFuel = cachedFuelData.length > 0 || Boolean(localStorage.getItem('fuelData'));
 attachRealtimeListeners();
 if (!hasCachedFuel) {
 btn.textContent = 'جاري تحميل البيانات...';
@@ -3332,6 +3739,7 @@ renderDailyHandover();
 renderRecentEntries();
 } else if (tabId === 'report-tab') {
 updateSelectOptions(true, true);
+updateArchiveScopeBanner();
 renderCurrentReportView();
 } else if (tabId === 'audit-tab') {
 renderAuditTable();
@@ -3491,6 +3899,7 @@ showToast(nextActive ? 'تم تفعيل الحساب' : 'تم تعطيل الح�
 }
 // --- النسخ الاحتياطي والاستعادة الكاملة (مفاتيح txn_... + usedSerials) ---
 async function exportJsonBackup() {
+if (isUsingLiteWindow()) await ensureFullArchiveLoaded();
 if (!(isRealtimeConnected && hasInitialFuelSync)) {
 const synced = await loadCloudToLocal();
 if (!synced && !confirm('تعذر تحديث السحابة الآن. هل تريد تنزيل آخر نسخة محفوظة محلياً؟')) return;
@@ -3498,7 +3907,7 @@ if (!synced && !confirm('تعذر تحديث السحابة الآن. هل تر�
 const fuelArr = getFuelData();
 const payload = {
 app: 'fuel-app',
-version: 'v6',
+version: APP_VERSION,
 exportedAt: new Date().toISOString(),
 exportedBy: currentUser ? currentUser.name : 'unknown',
 data: {
@@ -3668,6 +4077,7 @@ maxFinal
 }
 async function openSerialSettleModal() {
 if (!currentUser || currentUser.role !== 'admin') return showToast('هذا الإجراء للمدير فقط', 'error');
+if (isUsingLiteWindow()) await ensureFullArchiveLoaded();
 if (!(isRealtimeConnected && hasInitialFuelSync)) await loadCloudToLocal();
 document.getElementById('serialSettleModal').classList.remove('hidden');
 renderSerialSettlePreview();
@@ -3769,6 +4179,7 @@ btn.textContent = 'اعتماد التسوية وبناء القفل الدائ�
 }
 // --- فحص سلامة البيانات الحالية (مع روابط تعديل وحذف وتسوية مباشرة) ---
 async function runDataQualityAudit() {
+if (isUsingLiteWindow()) await ensureFullArchiveLoaded();
 if (!(isRealtimeConnected && hasInitialFuelSync)) await loadCloudToLocal();
 const data = getFuelData().filter(r => r && !r.isDeleted);
 const container = document.getElementById('dataQualityResults');
@@ -3949,6 +4360,7 @@ const btn = document.getElementById('btnConfirmRenameSetting');
 btn.disabled = true;
 btn.textContent = 'جاري التحديث...';
 try {
+if (isUsingLiteWindow()) await ensureFullArchiveLoaded();
 const newList = merging
 ? items.filter(x => x !== renameCtx.oldName)
 : items.map(x => x === renameCtx.oldName ? newName : x);
@@ -4382,8 +4794,9 @@ return alert('تعذر تحميل مكتبة Excel. تحقق من الاتصال
 const reader = new FileReader();
 reader.onload = async function(e) {
 try {
+if (isUsingLiteWindow()) await ensureFullArchiveLoaded();
 if (!(isRealtimeConnected && hasInitialFuelSync)) {
-const synced = await loadCloudToLocal();
+const synced = await loadCloudToLocal(true);
 if (!synced) { event.target.value = ''; return alert('تعذر الاتصال بالسحابة حالياً.'); }
 }
 const workbook = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
@@ -4649,7 +5062,18 @@ document.getElementById('startDate').value = s;
 document.getElementById('endDate').value = e;
 setActiveDatePresetBtn(preset);
 currentReportPage = 1;
+if (preset === 'all' && isUsingLiteWindow()) {
+loadFullArchiveNow();
+return;
+}
 renderCurrentReportView();
+}
+function onReportDateFilterChange() {
+clearActiveDatePreset();
+const sVal = toEnglishDigits(document.getElementById('startDate')?.value || '');
+if (sVal && isUsingLiteWindow() && sVal < getArchiveCutoffDate()) {
+loadFullArchiveNow();
+}
 }
 function onSearchInput() {
 clearTimeout(searchDebounceTimer);
@@ -5401,7 +5825,10 @@ showToast(`تم تنزيل CSV فوراً (${formatNumber(data.length)} حركة
 // --- نسخ ملخص واتساب جاهز ---
 // --- بطاقة إغلاق اليوم السريعة + نسخ إغلاق اليوم لواتساب ---
 function getTodayShipmentsData() {
-const today = getTodayString();
+const inp = document.getElementById('handoverDateInput');
+const targetDate = toEnglishDigits((inp && inp.value) ? inp.value : getTodayString());
+if (inp && !inp.value) inp.value = targetDate;
+const today = targetDate;
 const rows = getFuelData()
 .filter(r => r && !r.isDeleted && toEnglishDigits(String(r.date || '')) === today)
 .sort((a, b) => (Number(toEnglishDigits(a.serialNo)) || 0) - (Number(toEnglishDigits(b.serialNo)) || 0));
@@ -5517,13 +5944,19 @@ const ks = await caches.keys();
 cacheNamesStr = ks.length ? ks.join(' , ') : 'فارغ';
 }
 } catch (_) {}
+const curHost = String(location.hostname || '').toLowerCase();
+const hostStatus = (!curHost || curHost === 'localhost' || curHost === '127.0.0.1' || curHost === OFFICIAL_HOST) ? 'الرابط الرسمي ✓' : '⚠️ رابط غير رسمي!';
+const scopeDesc = isUsingLiteWindow() ? `توفير 90 يوماً (من ${getArchiveCutoffDate()})` : (getPreferredSyncScope() === '90d' ? 'أرشيف كامل (مؤقتاً)' : 'جميع السجلات');
+const storageDesc = storageEngineMode.startsWith('IndexedDB')
+? `${storageEngineMode} (${formatNumber(estimatedIdbKb)} KB) + LS (${formatNumber(estimateLocalStorageKb())} KB)`
+: `${storageEngineMode} (${formatNumber(estimateLocalStorageKb())} KB)`;
 const items = [
 { lbl: 'إصدار التطبيق والوضع', val: `${APP_VERSION} • ${isStandalone ? 'تطبيق مثبّت (PWA)' : 'متصفح ويب'}` },
-{ lbl: 'الرابط النشط', val: location.host || location.origin },
+{ lbl: 'الرابط النشط', val: `${location.host || location.origin} (${hostStatus})` },
+{ lbl: 'محرك المزامنة والنطاق', val: `Delta Sync تفاضلي (${formatNumber(deltaEventsCount)} تحديث) • ${scopeDesc}` },
 { lbl: 'حالة الشبكة والسحابة', val: `${isOnline ? 'إنترنت متصل' : 'منقطع'} • ${isRealtimeConnected ? 'ربط لحظي ✓' : 'مسار REST الاحتياطي'}` },
-{ lbl: 'Service Worker', val: swState },
-{ lbl: 'الكاش المخزّن', val: cacheNamesStr },
-{ lbl: 'السجلات المحلية والتخزين', val: `${formatNumber(activeCount)} نشطة / ${formatNumber(archivedCount)} أرشيف • ${formatNumber(outboxCount)} معلّقة • ${formatNumber(estimateLocalStorageKb())} KB` }
+{ lbl: 'Service Worker والكاش', val: `${swState} • ${cacheNamesStr}` },
+{ lbl: 'محرك التخزين والسجلات', val: `${storageDesc} • ${formatNumber(activeCount)} نشطة / ${formatNumber(archivedCount)} أرشيف • ${formatNumber(outboxCount)} معلّقة` }
 ];
 grid.innerHTML = items.map(it => `<div class="diag-item"><div class="diag-lbl">${escapeHtml(it.lbl)}</div><div class="diag-val en-num" style="direction:rtl; display:block;">${escapeEnHtml(it.val)}</div></div>`).join('');
 }
