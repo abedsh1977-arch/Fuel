@@ -1,5 +1,5 @@
-const APP_CACHE = 'fuel-app-pwa-v9';
-const CDN_CACHE = 'fuel-app-cdn-v3';
+const APP_CACHE = 'fuel-app-pwa-v10';
+const CDN_CACHE = 'fuel-app-cdn-v4';
 const CORE_ASSETS = [
     './',
     './index.html',
@@ -16,7 +16,6 @@ const STATIC_CDN_HOSTS = new Set([
 ]);
 
 self.addEventListener('install', (event) => {
-    self.skipWaiting();
     event.waitUntil(
         caches.open(APP_CACHE).then((cache) => cache.addAll(CORE_ASSETS)).catch(() => {})
     );
@@ -32,6 +31,12 @@ self.addEventListener('activate', (event) => {
             )
         ).then(() => self.clients.claim())
     );
+});
+
+self.addEventListener('message', (event) => {
+    if (event && event.data && event.data.type === 'SKIP_WAITING') {
+        self.skipWaiting();
+    }
 });
 
 function fetchWithTimeout(request, timeoutMs) {
@@ -50,12 +55,11 @@ self.addEventListener('fetch', (event) => {
 
     const url = new URL(req.url);
 
-    // لا تتدخل أبداً في طلبات Firebase Auth أو Realtime Database أو SDK
+    // لا تتدخل أبداً في بيانات Firebase الحية أو المصادقة
     if (
         url.hostname.includes('firebaseio.com') ||
         url.hostname.includes('firebasedatabase.app') ||
         url.hostname.includes('firebaseapp.com') ||
-        url.hostname === 'www.gstatic.com' ||
         url.hostname === 'identitytoolkit.googleapis.com' ||
         url.hostname === 'securetoken.googleapis.com' ||
         url.hostname === 'www.googleapis.com'
@@ -63,8 +67,9 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // مكتبات التصدير والخطوط: Cache-First لتُحمّل مرة واحدة فقط
-    if (STATIC_CDN_HOSTS.has(url.hostname)) {
+    // مكتبات التصدير والخطوط + ملفات Firebase SDK الثابتة (إصدار 10.8.0): Cache-First لسرعة الفتح على الهاتف
+    const isFirebaseSdkStatic = url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/');
+    if (STATIC_CDN_HOSTS.has(url.hostname) || isFirebaseSdkStatic) {
         event.respondWith(
             caches.open(CDN_CACHE).then((cache) =>
                 cache.match(req).then((cached) => {
