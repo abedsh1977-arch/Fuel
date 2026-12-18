@@ -443,7 +443,14 @@ html.dark .btn-dark:hover { background: #475569; }
 .grid-1-md-2 { display: grid; grid-template-columns: 1fr; gap: 10px; }
 @media (min-width: 768px) { .grid-1-md-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-@media (min-width: 768px) { .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.kpi-card-span-mobile { grid-column: span 2; }
+@media (min-width: 768px) {
+.kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kpi-card-span-mobile { grid-column: span 1; }
+}
+@media (min-width: 1024px) {
+.kpi-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
 .export-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 @media (min-width: 768px) { .export-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 /* Quick Date Preset Pills */
@@ -701,6 +708,62 @@ padding: 3px 7px;
 font-size: 11px;
 font-weight: 700;
 }
+/* v14 Interactive Charts, Metric Toggle & Avg Load KPI Card */
+.kpi-accent-teal { border-top-color: #0d9488; }
+.avg-load-list { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; font-size: 11px; font-weight: 700; }
+.avg-load-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.avg-warn-txt { color: #d97706 !important; }
+.metric-seg {
+display: inline-flex;
+align-items: center;
+background: var(--surface-muted);
+border: 1px solid var(--border-soft);
+border-radius: 8px;
+padding: 2px;
+gap: 2px;
+}
+.metric-btn {
+border: none;
+background: transparent;
+color: var(--text-soft);
+font-family: inherit;
+font-size: 10px;
+font-weight: 700;
+padding: 3px 7px;
+border-radius: 6px;
+cursor: pointer;
+transition: background 0.12s, color 0.12s;
+line-height: 1.2;
+}
+.metric-btn.active {
+background: var(--primary);
+color: #ffffff;
+}
+.hbar-row.is-clickable {
+cursor: pointer;
+padding: 3px 5px;
+margin: -2px -5px;
+border-radius: 7px;
+border: 1px solid transparent;
+transition: background 0.12s, border-color 0.12s;
+}
+.hbar-row.is-clickable:hover {
+background: var(--surface-soft);
+border-color: var(--border-soft);
+}
+.hbar-row.is-filtered {
+background: var(--primary-soft) !important;
+border-color: #93c5fd !important;
+}
+.vbar-col.is-clickable, .vbar-lbl.is-clickable {
+cursor: pointer;
+border-radius: 6px;
+transition: background 0.12s, transform 0.12s;
+}
+.vbar-col.is-clickable { padding: 2px 3px 0; }
+.vbar-col.is-clickable:hover { background: var(--surface-soft); }
+.vbar-col.is-filtered { background: var(--primary-soft); outline: 1.5px solid #3b82f6; }
+.vbar-lbl.is-filtered { color: var(--primary) !important; font-weight: 700; text-decoration: underline; }
 /* Print-only Dashboard Mirror inside #printable-report */
 .print-only { display: none; }
 /* Tables */
@@ -868,7 +931,7 @@ html.dark {
 .no-print, .mobile-bottom-nav, .desktop-nav, .app-header { display: none !important; }
 .print-only { display: block !important; }
 .print-only.export-disabled { display: none !important; }
-.print-dash .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 8px !important; }
+.print-dash .kpi-grid { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 6px !important; }
 .print-dash .charts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
 .print-dash .card, .print-dash .chart-card, .print-dash .color-legend { box-shadow: none !important; border-color: #cbd5e1 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
 .print-dash * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
@@ -1116,7 +1179,7 @@ startApp();
 <h1 class="truncate" style="line-height:1.15;">
 <span class="brand-title-short">المحروقات</span>
 <span class="brand-title-full">إدارة المحروقات (سحابي)</span>
-<span class="ver-pill en-num">v13</span>
+<span class="ver-pill en-num">v14</span>
 </h1>
 <div id="syncStatusText" class="sync-status-text">جاري التحقق...</div>
 </div>
@@ -1321,19 +1384,34 @@ startApp();
 <div id="kpiTopBenf" class="text-sm font-bold truncate">-</div>
 <div id="kpiDailyAvg" class="text-xs-10 text-muted mt-1">متوسط يومي: -</div>
 </div>
+<div class="card card-sm kpi-card kpi-accent-teal kpi-card-span-mobile">
+<div class="flex justify-between items-center gap-1 mb-1">
+<span class="text-xs-11 text-muted font-semibold">متوسط الحمولة / شاحنة</span>
+<span id="kpiScopeAvgLoad" class="kpi-scope">جميع السجلات</span>
+</div>
+<div id="kpiAvgLoadLines" class="avg-load-list">-</div>
+<div id="kpiAvgLoadStatus" class="text-xs-10 text-muted mt-1">-</div>
+</div>
 </div>
 <div class="charts-grid" id="dashboardCharts">
 <div class="chart-card">
 <div class="chart-title">
 <span>توزيع الشاحنات حسب الجهة</span>
-<span class="chart-sub">ضمن الفلتر • ملوّن حسب الصنف</span>
+<span class="chart-sub">انقر على جهة للتصفية • ملوّن حسب الصنف</span>
 </div>
 <div id="chartBenfBars"></div>
 </div>
 <div class="chart-card">
 <div class="chart-title">
+<div>
 <span>نشاط الشحنات الشهري (آخر <span class="en-num">6</span> أشهر)</span>
-<span class="chart-sub">عدد الشاحنات • ملوّن حسب الصنف</span>
+<div id="monthlyChartSub" class="chart-sub">عدد الشاحنات • انقر على شهر للتصفية</div>
+</div>
+<div id="monthlyMetricToggle" class="metric-seg" role="group" aria-label="وحدة الرسم الشهري">
+<button type="button" data-metric="trucks" onclick="setMonthlyChartMetric('trucks')" class="metric-btn active">شاحنات</button>
+<button type="button" data-metric="liquid" onclick="setMonthlyChartMetric('liquid')" class="metric-btn">لتر</button>
+<button type="button" data-metric="gas" onclick="setMonthlyChartMetric('gas')" class="metric-btn">طن</button>
+</div>
 </div>
 <div id="chartMonthlyBars"></div>
 </div>
@@ -1755,7 +1833,7 @@ let deferredPwaPrompt = null;
 let currentClientTxnId = '';
 let idleTimer = null;
 let lastIdleResetAt = 0;
-const APP_VERSION = 'v13';
+const APP_VERSION = 'v14';
 // حالة إعادة التسمية الجماعية
 let renameCtx = null;
 // حالة معاينة تسوية الأرقام التسلسلية
@@ -1767,6 +1845,7 @@ let isFlushingOutbox = false;
 let waitingSwWorker = null;
 let pdfPrefetchScheduled = false;
 let editReturnContext = null;
+let monthlyChartMetric = 'trucks';
 let initialUrlTabHandled = false;
 function generateClientTxnId() {
 return `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -2268,7 +2347,8 @@ showComparison: Boolean(document.getElementById('optShowComparison')?.checked),
 pageSize: document.getElementById('pageSizeSelect')?.value || '50',
 pdfQuality: document.getElementById('pdfQualitySelect')?.value || 'balanced',
 idleMinutes: document.getElementById('idleTimeoutSelect')?.value || '0',
-syncScope: document.getElementById('syncScopeSelect')?.value || getPreferredSyncScope()
+syncScope: document.getElementById('syncScopeSelect')?.value || getPreferredSyncScope(),
+monthlyChartMetric: monthlyChartMetric || 'trucks'
 };
 localStorage.setItem('fuelUiPrefs', JSON.stringify(prefs));
 localStorage.setItem('fuelPdfQuality', prefs.pdfQuality);
@@ -2300,6 +2380,10 @@ if (it && ['0', '15', '30', '60'].includes(String(p.idleMinutes))) it.value = St
 const sc = document.getElementById('syncScopeSelect');
 const savedScope = p.syncScope || getPreferredSyncScope();
 if (sc && (savedScope === 'all' || savedScope === '90d')) sc.value = savedScope;
+if (['trucks', 'liquid', 'gas'].includes(p.monthlyChartMetric)) {
+monthlyChartMetric = p.monthlyChartMetric;
+syncMonthlyMetricToggleUI();
+}
 } else {
 const savedQ = localStorage.getItem('fuelPdfQuality');
 const pq = document.getElementById('pdfQualitySelect');
@@ -4899,7 +4983,7 @@ const benfBtn = document.getElementById('benfMultiSelectBtn');
 if (benfDropdown && benfBtn && !benfDropdown.contains(e.target) && !benfBtn.contains(e.target)) {
 benfDropdown.classList.add('hidden');
 }
-const actionBtn = e.target.closest('button[data-action]');
+const actionBtn = e.target.closest('[data-action]');
 if (!actionBtn) return;
 const act = actionBtn.dataset.action;
 if (act === 'edit-txn') initiateEdit(actionBtn.dataset.id);
@@ -4911,6 +4995,16 @@ else if (act === 'delete-setting') deleteSetting(actionBtn.dataset.key, Number(a
 else if (act === 'rename-setting') openRenameSettingModal(actionBtn.dataset.key, Number(actionBtn.dataset.index));
 else if (act === 'send-outbox-one') flushPendingOutbox(false, actionBtn.dataset.cid);
 else if (act === 'del-outbox-one') removePendingEntry(actionBtn.dataset.cid);
+else if (act === 'chart-filter-benf') toggleChartBeneficiaryFilter(actionBtn.dataset.benf);
+else if (act === 'chart-filter-month') toggleChartMonthFilter(actionBtn.dataset.ym);
+});
+document.addEventListener('keydown', function(e) {
+if (e.key !== 'Enter' && e.key !== ' ') return;
+const el = e.target && e.target.closest ? e.target.closest('[data-action="chart-filter-benf"], [data-action="chart-filter-month"]') : null;
+if (!el) return;
+e.preventDefault();
+if (el.dataset.action === 'chart-filter-benf') toggleChartBeneficiaryFilter(el.dataset.benf);
+else if (el.dataset.action === 'chart-filter-month') toggleChartMonthFilter(el.dataset.ym);
 });
 window.addEventListener('online', () => {
 window.setSyncStatus('syncing', 'عاد الاتصال — جاري المزامنة...');
@@ -5131,11 +5225,96 @@ if (!pct || isNaN(pct) || pct <= 0) return '0%';
 if (pct < 1) return '<1%';
 return `${toEnglishDigits(pct.toFixed(0))}%`;
 }
+function formatCompactMetric(val, metricMode) {
+const num = Number(val) || 0;
+if (metricMode === 'trucks') return formatNumber(Math.round(num));
+if (num >= 1000000) return toEnglishDigits((num / 1000000).toFixed(num >= 10000000 ? 1 : 2)) + 'M';
+if (num >= 1000) return toEnglishDigits(Math.round(num / 1000)) + 'K';
+return formatNumber(Math.round(num));
+}
 function formatArabicMonthsCount(n) {
 if (n === 1) return 'شهر واحد';
 if (n === 2) return 'شهران';
 if (n >= 3 && n <= 10) return `${formatNumber(n)} أشهر`;
 return `${formatNumber(n)} شهراً`;
+}
+function getMonthBounds(ym) {
+const parts = String(ym || '').split('-').map(Number);
+if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+const [y, m] = parts;
+const lastDay = new Date(y, m, 0).getDate();
+return {
+start: `${y}-${String(m).padStart(2, '0')}-01`,
+end: `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
+};
+}
+function syncMonthlyMetricToggleUI() {
+document.querySelectorAll('#monthlyMetricToggle .metric-btn').forEach(btn => {
+btn.classList.toggle('active', btn.dataset.metric === monthlyChartMetric);
+});
+const sub = document.getElementById('monthlyChartSub');
+if (sub) {
+if (monthlyChartMetric === 'liquid') sub.textContent = 'السولار والبنزين (لتر) • انقر على شهر للتصفية';
+else if (monthlyChartMetric === 'gas') sub.textContent = 'الغاز (طن) • انقر على شهر للتصفية';
+else sub.textContent = 'عدد الشاحنات • انقر على شهر للتصفية';
+}
+}
+function setMonthlyChartMetric(mode) {
+if (!['trucks', 'liquid', 'gas'].includes(mode)) return;
+monthlyChartMetric = mode;
+syncMonthlyMetricToggleUI();
+saveUiPrefs();
+updateDashboardKPIs(getFilteredReportData());
+}
+function toggleChartBeneficiaryFilter(benfName) {
+if (!benfName) return;
+const allCb = document.getElementById('cb-all-benfs');
+const items = Array.from(document.querySelectorAll('.benf-item-cb'));
+if (items.length === 0) return;
+const currentSel = getSelectedBeneficiaries();
+const isAlreadySolo = currentSel !== null && currentSel.length === 1 && currentSel[0] === benfName;
+if (isAlreadySolo) {
+if (allCb) allCb.checked = true;
+items.forEach(cb => { cb.checked = true; });
+updateBenfMultiSelectLabel();
+currentReportPage = 1;
+renderCurrentReportView();
+showToast('تم إلغاء فلتر الجهة — عرض جميع الجهات', 'info');
+return;
+}
+let matched = false;
+items.forEach(cb => {
+const hit = cb.value === benfName;
+cb.checked = hit;
+if (hit) matched = true;
+});
+if (!matched) return;
+if (allCb) allCb.checked = items.every(cb => cb.checked);
+updateBenfMultiSelectLabel();
+currentReportPage = 1;
+renderCurrentReportView();
+showToast(`تمت تصفية التقرير حسب الجهة: ${benfName} (اضغط مرة أخرى للإلغاء)`, 'info');
+}
+function toggleChartMonthFilter(ym) {
+const bounds = getMonthBounds(ym);
+if (!bounds) return;
+const curStart = toEnglishDigits(document.getElementById('startDate')?.value || '');
+const curEnd = toEnglishDigits(document.getElementById('endDate')?.value || '');
+if (curStart === bounds.start && curEnd === bounds.end) {
+applyDatePreset('all');
+showToast('تم إلغاء فلتر الشهر — عرض جميع الفترات', 'info');
+return;
+}
+document.getElementById('startDate').value = bounds.start;
+document.getElementById('endDate').value = bounds.end;
+clearActiveDatePreset();
+currentReportPage = 1;
+if (isUsingLiteWindow() && bounds.start < getArchiveCutoffDate()) {
+loadFullArchiveNow();
+} else {
+renderCurrentReportView();
+}
+showToast(`تمت تصفية التقرير لشهر ${ym} (اضغط مرة أخرى للإلغاء)`, 'info');
 }
 function computeDashboardMetrics(filteredData) {
 const allActive = getFuelData().filter(item => item && !item.isDeleted);
@@ -5150,7 +5329,7 @@ const hasOtherFilters = selectedTypes !== null || selectedBenfs !== null || Bool
 const todayYM = getTodayString().slice(0, 7);
 const allMonths = [...new Set(allActive.map(r => toEnglishDigits(String(r.date || '')).slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)))].sort();
 const latestYM = allMonths.includes(todayYM) ? todayYM : (allMonths[allMonths.length - 1] || todayYM);
-// تطابق تام 100%: جميع بطاقات المؤشرات والرسوم تُحسب دائماً من البيانات الظاهرة في الفلتر الحالي (بما فيها «الكل»)
+// تطابق تام 100%: جميع بطاقات المؤشرات والرسوم تُحسب في مسح واحد من البيانات الظاهرة في الفلتر الحالي
 const mainData = filteredData;
 let dieselQty = 0, dieselTrucks = 0, petrolQty = 0, petrolTrucks = 0, gasQty = 0, gasTrucks = 0, otherQty = 0, otherTrucks = 0;
 const benfMap = {};
@@ -5175,9 +5354,19 @@ const dStr = toEnglishDigits(String(r.date || ''));
 if (dStr) uniqueDates.add(dStr);
 const ym = dStr.slice(0, 7);
 if (/^\d{4}-\d{2}$/.test(ym)) {
-if (!monthMap[ym]) monthMap[ym] = { ym, total: 0, diesel: 0, petrol: 0, gas: 0, other: 0, isCurrent: ym === todayYM || ym === latestYM };
+if (!monthMap[ym]) {
+monthMap[ym] = {
+ym, total: 0, diesel: 0, petrol: 0, gas: 0, other: 0,
+dieselQty: 0, petrolQty: 0, gasQty: 0, otherQty: 0, liquidQty: 0,
+isCurrent: ym === todayYM || ym === latestYM
+};
+}
 monthMap[ym][cat] += t;
 monthMap[ym].total += t;
+if (cat === 'diesel') { monthMap[ym].dieselQty += q; monthMap[ym].liquidQty += q; }
+else if (cat === 'petrol') { monthMap[ym].petrolQty += q; monthMap[ym].liquidQty += q; }
+else if (cat === 'gas') { monthMap[ym].gasQty += q; }
+else { monthMap[ym].otherQty += q; }
 }
 });
 const benfBars = Object.values(benfMap)
@@ -5188,6 +5377,17 @@ const filteredMonthKeys = Object.keys(monthMap).sort();
 const monthlyBars = filteredMonthKeys.slice(-6).map(k => monthMap[k]);
 const topBenf = benfBars[0] || null;
 const dailyAvg = uniqueDates.size > 0 ? (mainData.length / uniqueDates.size).toFixed(1) : '0';
+// متوسط الحمولة لكل شاحنة + فحص الانحراف التشغيلي وفق نفس حدود النظام (سولار/بنزين: 15k–55k، غاز: 15k–25k)
+const avgDieselLoad = dieselTrucks > 0 ? dieselQty / dieselTrucks : 0;
+const avgPetrolLoad = petrolTrucks > 0 ? petrolQty / petrolTrucks : 0;
+const avgLiquidLoad = (dieselTrucks + petrolTrucks) > 0 ? (dieselQty + petrolQty) / (dieselTrucks + petrolTrucks) : 0;
+const avgGasLoad = gasTrucks > 0 ? gasQty / gasTrucks : 0;
+const dieselLoadWarn = dieselTrucks > 0 && (avgDieselLoad < 15000 || avgDieselLoad > 55000);
+const petrolLoadWarn = petrolTrucks > 0 && (avgPetrolLoad < 15000 || avgPetrolLoad > 55000);
+const gasLoadWarn = gasTrucks > 0 && (avgGasLoad < 15000 || avgGasLoad > 25000);
+const avgLoadStatus = (dieselTrucks + petrolTrucks + gasTrucks === 0)
+? 'none'
+: ((dieselLoadWarn || petrolLoadWarn || gasLoadWarn) ? 'warn' : 'ok');
 let headerLabel = '';
 let scopeBadge = '';
 let compPrevCount = null;
@@ -5243,6 +5443,8 @@ dieselQty, dieselTrucks,
 petrolQty, petrolTrucks,
 gasQty, gasTrucks,
 otherQty, otherTrucks,
+avgDieselLoad, avgPetrolLoad, avgLiquidLoad, avgGasLoad,
+dieselLoadWarn, petrolLoadWarn, gasLoadWarn, avgLoadStatus,
 totalFilteredTrucks,
 topBenf,
 dailyAvg,
@@ -5251,6 +5453,23 @@ benfBars,
 monthlyBars,
 hasOtherFuel
 };
+}
+function buildAvgLoadCardHtml(m) {
+const lines = [];
+if (m.dieselTrucks > 0) {
+lines.push(`<div class="avg-load-row"><span class="legend-item" style="color:#2563eb;"><span class="fuel-dot dot-diesel"></span>سولار</span><span class="en-num ${m.dieselLoadWarn ? 'avg-warn-txt' : ''}">${formatNumber(Math.round(m.avgDieselLoad))} <span class="text-xs-10 text-muted font-normal">لتر/ش</span></span></div>`);
+}
+if (m.petrolTrucks > 0) {
+lines.push(`<div class="avg-load-row"><span class="legend-item" style="color:#ea580c;"><span class="fuel-dot dot-petrol"></span>بنزين</span><span class="en-num ${m.petrolLoadWarn ? 'avg-warn-txt' : ''}">${formatNumber(Math.round(m.avgPetrolLoad))} <span class="text-xs-10 text-muted font-normal">لتر/ش</span></span></div>`);
+}
+if (m.gasTrucks > 0) {
+lines.push(`<div class="avg-load-row"><span class="legend-item" style="color:#059669;"><span class="fuel-dot dot-gas"></span>غاز</span><span class="en-num ${m.gasLoadWarn ? 'avg-warn-txt' : ''}">${formatNumber(Math.round(m.avgGasLoad))} <span class="text-xs-10 text-muted font-normal">طن/ش</span></span></div>`);
+}
+const linesHtml = lines.length > 0 ? lines.join('') : '<div class="text-muted font-normal">-</div>';
+let statusHtml = 'لا توجد شحنات';
+if (m.avgLoadStatus === 'ok') statusHtml = '<span class="trend-pill trend-up">✓ ضمن النطاق المعتاد</span>';
+else if (m.avgLoadStatus === 'warn') statusHtml = '<span class="trend-pill trend-down">⚠️ انحراف عن المتوسط المعتاد</span>';
+return { linesHtml, statusHtml };
 }
 function buildColorLegendHtml(hasOtherFuel) {
 const otherHtml = hasOtherFuel
@@ -5268,10 +5487,11 @@ ${otherHtml}
 <span class="legend-item"><span style="color:#059669; font-weight:700;">*</span> الشهر الجاري (قيد التسجيل)</span>
 `;
 }
-function buildBenfBarsHtml(benfBars) {
+function buildBenfBarsHtml(benfBars, interactive = true) {
 if (!benfBars || benfBars.length === 0) {
 return `<div class="text-xs text-muted text-center p-3">لا توجد بيانات للرسم</div>`;
 }
+const activeBenfs = interactive ? getSelectedBeneficiaries() : null;
 const maxVal = Math.max(...benfBars.map(b => b.total), 1);
 return `<div class="hbar-list">${benfBars.map(b => {
 const trackPct = Math.max(4, (b.total / maxVal) * 100);
@@ -5281,8 +5501,14 @@ const info = FUEL_COLORS[k];
 return `<div class="hbar-seg" style="width:${segPct.toFixed(1)}%; background:${info.color};" title="${info.label}: ${formatNumber(b[k])} شاحنة"></div>`;
 }).join('');
 const tipText = ['diesel', 'petrol', 'gas', 'other'].filter(k => b[k] > 0).map(k => `${FUEL_COLORS[k].short}: ${formatNumber(b[k])}`).join(' | ');
+const isSoloFiltered = interactive && activeBenfs !== null && activeBenfs.length === 1 && activeBenfs[0] === b.name;
+const clickAttrs = interactive
+? `data-action="chart-filter-benf" data-benf="${escapeHtml(b.name)}" role="button" tabindex="0"`
+: '';
+const rowCls = interactive ? `hbar-row is-clickable ${isSoloFiltered ? 'is-filtered' : ''}` : 'hbar-row';
+const titleHint = interactive ? `${b.name} — ${tipText} (انقر للتصفية)` : `${b.name} — ${tipText}`;
 return `
-<div class="hbar-row" title="${escapeHtml(b.name)} — ${tipText}">
+<div class="${rowCls}" ${clickAttrs} title="${escapeHtml(titleHint)}">
 <span class="hbar-name">${escapeEnHtml(b.name)}</span>
 <div class="hbar-track">
 <div class="hbar-seg-wrap" style="width:${trackPct.toFixed(1)}%;">${segs}</div>
@@ -5292,28 +5518,58 @@ return `
 `;
 }).join('')}</div>`;
 }
-function buildMonthlyBarsHtml(monthlyBars) {
+function getMonthlyBarSegments(m, metricMode) {
+if (metricMode === 'liquid') {
+const segs = [];
+if (m.dieselQty > 0) segs.push({ key: 'diesel', val: m.dieselQty, unit: 'لتر' });
+if (m.petrolQty > 0) segs.push({ key: 'petrol', val: m.petrolQty, unit: 'لتر' });
+return { total: m.liquidQty || 0, segs };
+}
+if (metricMode === 'gas') {
+const segs = m.gasQty > 0 ? [{ key: 'gas', val: m.gasQty, unit: 'طن' }] : [];
+return { total: m.gasQty || 0, segs };
+}
+const segs = ['diesel', 'petrol', 'gas', 'other']
+.filter(k => m[k] > 0)
+.map(k => ({ key: k, val: m[k], unit: 'شاحنة' }));
+return { total: m.total || 0, segs };
+}
+function buildMonthlyBarsHtml(monthlyBars, metricMode = monthlyChartMetric, interactive = true) {
 if (!monthlyBars || monthlyBars.length === 0) {
 return `<div class="text-xs text-muted text-center p-3">لا توجد بيانات شهرية</div>`;
 }
-const maxVal = Math.max(...monthlyBars.map(m => m.total), 1);
-const colsHtml = monthlyBars.map(m => {
-const heightPct = Math.max(6, Math.round((m.total / maxVal) * 82));
-const segs = ['diesel', 'petrol', 'gas', 'other'].filter(k => m[k] > 0).map(k => {
-const segPct = (m[k] / m.total) * 100;
-const info = FUEL_COLORS[k];
-return `<div class="vbar-seg" style="height:${segPct.toFixed(1)}%; background:${info.color};" title="${info.label}: ${formatNumber(m[k])} شاحنة"></div>`;
+const curStart = interactive ? toEnglishDigits(document.getElementById('startDate')?.value || '') : '';
+const curEnd = interactive ? toEnglishDigits(document.getElementById('endDate')?.value || '') : '';
+const prepared = monthlyBars.map(m => ({ m, ...getMonthlyBarSegments(m, metricMode) }));
+const maxVal = Math.max(...prepared.map(p => p.total), 1);
+const colsHtml = prepared.map(({ m, total, segs }) => {
+const heightPct = total > 0 ? Math.max(6, Math.round((total / maxVal) * 82)) : 3;
+const segsHtml = segs.map(s => {
+const segPct = total > 0 ? (s.val / total) * 100 : 0;
+const info = FUEL_COLORS[s.key];
+return `<div class="vbar-seg" style="height:${segPct.toFixed(1)}%; background:${info.color};" title="${info.label}: ${formatNumber(s.val)} ${s.unit}"></div>`;
 }).join('');
+const b = getMonthBounds(m.ym);
+const isFiltered = interactive && b && curStart === b.start && curEnd === b.end;
+const clickAttrs = interactive ? `data-action="chart-filter-month" data-ym="${m.ym}" role="button" tabindex="0"` : '';
+const colCls = interactive ? `vbar-col is-clickable ${isFiltered ? 'is-filtered' : ''}` : 'vbar-col';
+const tip = segs.length > 0
+? `${m.ym}: ` + segs.map(s => `${FUEL_COLORS[s.key].short} ${formatNumber(s.val)} ${s.unit}`).join(' | ') + (interactive ? ' (انقر للتصفية)' : '')
+: `${m.ym}: 0`;
 return `
-<div class="vbar-col">
-<span class="vbar-total en-num">${formatNumber(m.total)}</span>
-<div class="vbar-stack ${m.isCurrent ? 'is-current' : ''}" style="height:${heightPct}%;">${segs}</div>
+<div class="${colCls}" ${clickAttrs} title="${escapeHtml(tip)}">
+<span class="vbar-total en-num">${formatCompactMetric(total, metricMode)}</span>
+<div class="vbar-stack ${m.isCurrent ? 'is-current' : ''}" style="height:${heightPct}%;">${segsHtml}</div>
 </div>
 `;
 }).join('');
 const labelsHtml = monthlyBars.map(m => {
 const lbl = m.ym.slice(2) + (m.isCurrent ? '*' : '');
-return `<span class="vbar-lbl en-num ${m.isCurrent ? 'is-current' : ''}">${lbl}</span>`;
+const b = getMonthBounds(m.ym);
+const isFiltered = interactive && b && curStart === b.start && curEnd === b.end;
+const clickAttrs = interactive ? `data-action="chart-filter-month" data-ym="${m.ym}"` : '';
+const lblCls = `vbar-lbl en-num ${m.isCurrent ? 'is-current' : ''} ${interactive ? 'is-clickable' : ''} ${isFiltered ? 'is-filtered' : ''}`;
+return `<span class="${lblCls}" ${clickAttrs}>${lbl}</span>`;
 }).join('');
 return `<div class="vbar-chart">${colsHtml}</div><div class="vbar-labels">${labelsHtml}</div>`;
 }
@@ -5331,6 +5587,8 @@ document.getElementById('kpiScopeLiquid').textContent = metrics.scopeLabel;
 document.getElementById('kpiScopeGas').textContent = metrics.scopeLabel;
 const sTop = document.getElementById('kpiScopeTop');
 if (sTop) sTop.textContent = metrics.scopeLabel;
+const sAvg = document.getElementById('kpiScopeAvgLoad');
+if (sAvg) sAvg.textContent = metrics.scopeLabel;
 document.getElementById('kpiMonthTxns').textContent = `${formatNumber(metrics.mainTxnsCount)} حركة`;
 document.getElementById('kpiMonthDiff').innerHTML = buildTrendBadgeHtml(metrics.diffCount, metrics.compLabel);
 document.getElementById('kpiMonthLiquid').textContent = `${formatNumber(metrics.liquidQty)} لتر`;
@@ -5344,8 +5602,14 @@ document.getElementById('kpiTopBenf').textContent = metrics.topBenf
 ? `${metrics.topBenf.name} (${formatNumber(metrics.topBenf.total)} • ${formatPctShort(metrics.topBenf.pct)})`
 : '-';
 document.getElementById('kpiDailyAvg').textContent = `متوسط يومي: ${toEnglishDigits(metrics.dailyAvg)} (${formatNumber(metrics.daysCount)} يوم)`;
-document.getElementById('chartBenfBars').innerHTML = buildBenfBarsHtml(metrics.benfBars);
-document.getElementById('chartMonthlyBars').innerHTML = buildMonthlyBarsHtml(metrics.monthlyBars);
+const avgUi = buildAvgLoadCardHtml(metrics);
+const avgLinesEl = document.getElementById('kpiAvgLoadLines');
+if (avgLinesEl) avgLinesEl.innerHTML = avgUi.linesHtml;
+const avgStatEl = document.getElementById('kpiAvgLoadStatus');
+if (avgStatEl) avgStatEl.innerHTML = avgUi.statusHtml;
+syncMonthlyMetricToggleUI();
+document.getElementById('chartBenfBars').innerHTML = buildBenfBarsHtml(metrics.benfBars, true);
+document.getElementById('chartMonthlyBars').innerHTML = buildMonthlyBarsHtml(metrics.monthlyBars, monthlyChartMetric, true);
 document.getElementById('dashboardColorLegend').innerHTML = buildColorLegendHtml(metrics.hasOtherFuel);
 // تُبنى نسخة الطباعة للمؤشرات لحظة الطباعة فقط (beforeprint) لتخفيف الحمل أثناء البحث والتصفية
 }
@@ -5359,6 +5623,10 @@ mirror.innerHTML = '';
 return;
 }
 const pm = computeDashboardMetrics(filteredData);
+const avgUi = buildAvgLoadCardHtml(pm);
+const monSubTxt = monthlyChartMetric === 'liquid'
+? 'السولار والبنزين (لتر)'
+: (monthlyChartMetric === 'gas' ? 'الغاز (طن)' : 'عدد الشاحنات');
 mirror.classList.remove('export-disabled');
 mirror.innerHTML = `
 <h3 class="text-sm font-bold text-primary-dark mb-2">ملخص المؤشرات والرسومات البيانية</h3>
@@ -5383,15 +5651,20 @@ mirror.innerHTML = `
 <div class="text-xs font-bold">${pm.topBenf ? `${escapeEnHtml(pm.topBenf.name)} (${formatNumber(pm.topBenf.total)})` : '-'}</div>
 <div class="text-xs-10 text-muted">متوسط يومي: <span class="en-num">${toEnglishDigits(pm.dailyAvg)}</span> (<span class="en-num">${formatNumber(pm.daysCount)}</span> يوم)</div>
 </div>
+<div class="card card-sm kpi-card kpi-accent-teal">
+<div class="text-xs-10 text-muted font-bold">متوسط الحمولة / شاحنة</div>
+<div class="avg-load-list">${avgUi.linesHtml}</div>
+<div class="text-xs-10 text-muted mt-1">${avgUi.statusHtml}</div>
+</div>
 </div>
 <div class="charts-grid">
 <div class="chart-card">
 <div class="chart-title"><span>توزيع الشاحنات حسب الجهة</span><span class="chart-sub">ملوّن حسب الصنف</span></div>
-${buildBenfBarsHtml(pm.benfBars)}
+${buildBenfBarsHtml(pm.benfBars, false)}
 </div>
 <div class="chart-card">
-<div class="chart-title"><span>نشاط الشحنات الشهري</span><span class="chart-sub">عدد الشاحنات</span></div>
-${buildMonthlyBarsHtml(pm.monthlyBars)}
+<div class="chart-title"><span>نشاط الشحنات الشهري</span><span class="chart-sub">${monSubTxt}</span></div>
+${buildMonthlyBarsHtml(pm.monthlyBars, monthlyChartMetric, false)}
 </div>
 </div>
 <div class="color-legend">${buildColorLegendHtml(pm.hasOtherFuel)}</div>
@@ -6249,7 +6522,7 @@ if (calcW > colWidths[cIdx]) colWidths[cIdx] = calcW;
 ws['!cols'] = colWidths.map(w => ({ wch: w }));
 ws['!rows'] = wsData.map((_, idx) => ({ hpt: idx === 0 ? 28 : ((idx === 4 || idx === benfHeaderRowIndex || idx === summaryHeaderRowIndex || idx === cmpHeaderRowIndex) ? 24 : 20) }));
 XLSX.utils.book_append_sheet(wb, ws, "التقرير");
-// ورقة ثانية: الملخص والمؤشرات ودليل الألوان
+// ورقة ثانية: الملخص والمؤشرات ودليل الألوان (شاملة متوسط الحمولة لكل شاحنة)
 const includeDashExcel = document.getElementById('optIncludeDashboard')?.checked !== false;
 if (includeDashExcel) {
 const dm = computeDashboardMetrics(activeData);
@@ -6264,13 +6537,21 @@ const dRows = [
 ["الغاز (أخضر)", dm.gasQty, dm.gasTrucks, "", "", ""],
 ["إجمالي السولار والبنزين (لتر)", dm.liquidQty, dm.liquidTrucks, "", "", ""],
 ["أعلى جهة استلاماً", dm.topBenf ? dm.topBenf.name : "-", dm.topBenf ? `${dm.topBenf.total} شاحنة (${dm.topBenf.pct.toFixed(1)}%)` : "-", "", "", ""],
-["", "", "", "", "", ""],
-["دليل الألوان الموحّد", "", "", "", "", ""],
-["سولار مؤسسات", "أزرق (#2563EB)", "بنزين مؤسسات", "برتقالي (#EA580C)", "الغاز", "أخضر (#059669)"],
-["", "", "", "", "", ""],
-["توزيع الشاحنات حسب الجهة المستفيدة", "", "", "", "", ""],
-["الجهة المستفيدة", "سولار", "بنزين", "الغاز", "إجمالي الشاحنات", "النسبة والشريط"]
+["متوسط حمولة شاحنة السولار", dm.dieselTrucks > 0 ? Math.round(dm.avgDieselLoad) : 0, dm.dieselTrucks > 0 ? (dm.dieselLoadWarn ? "خارج النطاق المعتاد (15,000 - 55,000)" : "ضمن النطاق المعتاد") : "-", "", "", ""],
+["متوسط حمولة شاحنة البنزين", dm.petrolTrucks > 0 ? Math.round(dm.avgPetrolLoad) : 0, dm.petrolTrucks > 0 ? (dm.petrolLoadWarn ? "خارج النطاق المعتاد (15,000 - 55,000)" : "ضمن النطاق المعتاد") : "-", "", "", ""],
+["متوسط حمولة شاحنة الغاز", dm.gasTrucks > 0 ? Math.round(dm.avgGasLoad) : 0, dm.gasTrucks > 0 ? (dm.gasLoadWarn ? "خارج النطاق المعتاد (15,000 - 25,000)" : "ضمن النطاق المعتاد") : "-", "", "", ""]
 ];
+const kpiEndIdx = dRows.length - 1;
+dRows.push(["", "", "", "", "", ""]);
+const legTitleIdx = dRows.length;
+dRows.push(["دليل الألوان الموحّد", "", "", "", "", ""]);
+const legRowIdx = dRows.length;
+dRows.push(["سولار مؤسسات", "أزرق (#2563EB)", "بنزين مؤسسات", "برتقالي (#EA580C)", "الغاز", "أخضر (#059669)"]);
+dRows.push(["", "", "", "", "", ""]);
+const benfTitleIdx = dRows.length;
+dRows.push(["توزيع الشاحنات حسب الجهة المستفيدة", "", "", "", "", ""]);
+const benfHdrIdx = dRows.length;
+dRows.push(["الجهة المستفيدة", "سولار", "بنزين", "الغاز", "إجمالي الشاحنات", "النسبة والشريط"]);
 const benfChartStart = dRows.length;
 dm.benfBars.forEach(b => {
 const filled = Math.max(1, Math.round(b.pct / 10));
@@ -6282,10 +6563,10 @@ dRows.push(["", "", "", "", "", ""]);
 const monTitleIdx = dRows.length;
 dRows.push(["نشاط الشحنات الشهري (آخر 6 أشهر ضمن النطاق)", "", "", "", "", ""]);
 const monHdrIdx = dRows.length;
-dRows.push(["الشهر", "سولار", "بنزين", "الغاز", "أخرى", "الإجمالي"]);
+dRows.push(["الشهر", "شاحنات", "سولار (لتر)", "بنزين (لتر)", "الغاز (طن)", "إجمالي السائل (لتر)"]);
 const monStart = dRows.length;
 dm.monthlyBars.forEach(m => {
-dRows.push([m.ym + (m.isCurrent ? '*' : ''), m.diesel, m.petrol, m.gas, m.other, m.total]);
+dRows.push([m.ym + (m.isCurrent ? '*' : ''), m.total, m.dieselQty, m.petrolQty, m.gasQty, m.liquidQty]);
 });
 const monEnd = dRows.length - 1;
 const dws = XLSX.utils.aoa_to_sheet(dRows);
@@ -6294,17 +6575,13 @@ dws['!pageSetup'] = { orientation: 'portrait', paperSize: 9, fitToWidth: 1, fitT
 dws['!merges'] = [
 { s: { r: 0, c: 0 }, e: { r: 0, c: 5 } },
 { s: { r: 1, c: 0 }, e: { r: 1, c: 5 } },
-{ s: { r: 11, c: 0 }, e: { r: 11, c: 5 } },
-{ s: { r: 14, c: 0 }, e: { r: 14, c: 5 } },
-{ s: { r: monTitleIdx, c: 0 }, e: { r: monTitleIdx, c: 5 } },
-{ s: { r: 3, c: 2 }, e: { r: 3, c: 5 } },
-{ s: { r: 4, c: 2 }, e: { r: 4, c: 5 } },
-{ s: { r: 5, c: 2 }, e: { r: 5, c: 5 } },
-{ s: { r: 6, c: 2 }, e: { r: 6, c: 5 } },
-{ s: { r: 7, c: 2 }, e: { r: 7, c: 5 } },
-{ s: { r: 8, c: 2 }, e: { r: 8, c: 5 } },
-{ s: { r: 9, c: 2 }, e: { r: 9, c: 5 } }
+{ s: { r: legTitleIdx, c: 0 }, e: { r: legTitleIdx, c: 5 } },
+{ s: { r: benfTitleIdx, c: 0 }, e: { r: benfTitleIdx, c: 5 } },
+{ s: { r: monTitleIdx, c: 0 }, e: { r: monTitleIdx, c: 5 } }
 ];
+for (let kr = 3; kr <= kpiEndIdx; kr++) {
+dws['!merges'].push({ s: { r: kr, c: 2 }, e: { r: kr, c: 5 } });
+}
 const dRange = XLSX.utils.decode_range(dws['!ref']);
 for (let R = dRange.s.r; R <= dRange.e.r; ++R) {
 for (let C = dRange.s.c; C <= dRange.e.c; ++C) {
@@ -6312,20 +6589,22 @@ const ref = XLSX.utils.encode_cell({ r: R, c: C });
 if (!dws[ref]) continue;
 if (R === 0) dws[ref].s = titleStyle;
 else if (R === 1) dws[ref].s = subTitleStyle;
-else if (R === 11 || R === 14 || R === monTitleIdx) dws[ref].s = sectionHeaderStyle;
-else if (R === 3 || R === 15 || R === monHdrIdx) dws[ref].s = tableHeaderStyle;
-else if (R >= 4 && R <= 9) {
+else if (R === legTitleIdx || R === benfTitleIdx || R === monTitleIdx) dws[ref].s = sectionHeaderStyle;
+else if (R === 3 || R === benfHdrIdx || R === monHdrIdx) dws[ref].s = tableHeaderStyle;
+else if (R >= 4 && R <= kpiEndIdx) {
 const s = { ...cellStyle };
-if (R === 5) s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "2563EB" } };
-if (R === 6) s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "EA580C" } };
-if (R === 7) s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "059669" } };
+if (R === 5 || R === 10) s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "2563EB" } };
+if (R === 6 || R === 11) s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "EA580C" } };
+if (R === 7 || R === 12) s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "059669" } };
 if (R === 8) s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "1E3A8A" } };
 if (C === 1 && (R === 5 || R === 6 || R === 8)) s.numFmt = '[$-en-US]#,##0.##" لتر"';
 if (C === 1 && R === 7) s.numFmt = '[$-en-US]#,##0.##" طن"';
+if (C === 1 && (R === 10 || R === 11)) s.numFmt = '[$-en-US]#,##0" لتر/شاحنة"';
+if (C === 1 && R === 12) s.numFmt = '[$-en-US]#,##0" طن/شاحنة"';
 if (C === 1 && R === 4) s.numFmt = '[$-en-US]#,##0';
 if (C === 2 && R >= 5 && R <= 8) s.numFmt = '[$-en-US]#,##0" شاحنة"';
 dws[ref].s = s;
-} else if (R === 12) {
+} else if (R === legRowIdx) {
 const swatchMap = { 0: "2563EB", 1: "EFF6FF", 2: "EA580C", 3: "FFF7ED", 4: "059669", 5: "ECFDF5" };
 const isDarkSwatch = (C === 0 || C === 2 || C === 4);
 dws[ref].s = {
@@ -6334,20 +6613,28 @@ fill: { fgColor: { rgb: swatchMap[C] } },
 border: borderStyle,
 alignment: { horizontal: "center", vertical: "center" }
 };
-} else if ((R >= benfChartStart && R <= benfChartEnd) || (R >= monStart && R <= monEnd)) {
+} else if (R >= benfChartStart && R <= benfChartEnd) {
 const s = { ...cellStyle };
 if (C === 0) s.font = { name: "Arial", sz: 10, bold: true };
-if (C === 1 && R >= benfChartStart && R <= benfChartEnd) s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "2563EB" } };
-if (C === 2 && R >= benfChartStart && R <= benfChartEnd) s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "EA580C" } };
-if (C === 3 && R >= benfChartStart && R <= benfChartEnd) s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "059669" } };
+if (C === 1) s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "2563EB" } };
+if (C === 2) s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "EA580C" } };
+if (C === 3) s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "059669" } };
 if (C >= 1 && C <= 4) s.numFmt = '[$-en-US]#,##0';
-if (C === 5 && R >= monStart && R <= monEnd) { s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "1E3A8A" } }; s.numFmt = '[$-en-US]#,##0'; }
-if (C === 5 && R >= benfChartStart && R <= benfChartEnd) { s.font = { name: "Courier New", sz: 9, bold: true, color: { rgb: "1E3A8A" } }; s.alignment = { horizontal: "right", vertical: "center" }; }
+if (C === 5) { s.font = { name: "Courier New", sz: 9, bold: true, color: { rgb: "1E3A8A" } }; s.alignment = { horizontal: "right", vertical: "center" }; }
+dws[ref].s = s;
+} else if (R >= monStart && R <= monEnd) {
+const s = { ...cellStyle };
+if (C === 0) s.font = { name: "Arial", sz: 10, bold: true };
+if (C === 1) { s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "0F172A" } }; s.numFmt = '[$-en-US]#,##0'; }
+if (C === 2) { s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "2563EB" } }; s.numFmt = '[$-en-US]#,##0'; }
+if (C === 3) { s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "EA580C" } }; s.numFmt = '[$-en-US]#,##0'; }
+if (C === 4) { s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "059669" } }; s.numFmt = '[$-en-US]#,##0'; }
+if (C === 5) { s.font = { name: "Arial", sz: 10, bold: true, color: { rgb: "1E3A8A" } }; s.numFmt = '[$-en-US]#,##0'; }
 dws[ref].s = s;
 }
 }
 }
-dws['!cols'] = [{ wch: 26 }, { wch: 20 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 24 }];
+dws['!cols'] = [{ wch: 28 }, { wch: 22 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 24 }];
 dws['!rows'] = dRows.map((_, i) => ({ hpt: i === 0 ? 28 : 21 }));
 XLSX.utils.book_append_sheet(wb, dws, "الملخص والمؤشرات");
 }
@@ -6491,7 +6778,7 @@ legendItems.push({ sym: '*', color: '#059669', text: 'الشهر الجاري' }
 const lines = (ctx && metrics) ? measureLegendLines(ctx, legendItems, contentW - 20, fontFam) : [[]];
 const legH = lines.length > 1 ? 40 : 26;
 // top gap(12) + section heading(20) + cards(66) + gap(10) + charts(166) + gap(8) + legend(legH) + bottom gap(6)
-return 12 + 20 + 66 + 10 + 166 + 8 + legH + 6;
+return 12 + 20 + 68 + 10 + 166 + 8 + legH + 6;
 }
 function drawDashboardOnCanvas(ctx, metrics, startY, padX, contentW, fontFam) {
 let y = startY;
@@ -6511,10 +6798,17 @@ canvasText(ctx, 'ملخص المؤشرات والرسومات البيانية',
 dir: 'rtl', font: `700 12.5px ${fontFam}`, color: '#1e3a8a', maxW: contentW
 });
 y += 20;
-const cardGap = 8;
-const cardW = (contentW - cardGap * 3) / 4;
-const cardH = 66;
-// أولاً: 4 بطاقات KPI مرتبة من اليمين إلى اليسار
+const cardGap = 6;
+const cardW = (contentW - cardGap * 4) / 5;
+const cardH = 68;
+const avgMainTxt = metrics.dieselTrucks > 0
+? `سولار: ${formatNumber(Math.round(metrics.avgDieselLoad))} لتر/ش`
+: (metrics.petrolTrucks > 0 ? `بنزين: ${formatNumber(Math.round(metrics.avgPetrolLoad))} لتر/ش` : (metrics.gasTrucks > 0 ? `غاز: ${formatNumber(Math.round(metrics.avgGasLoad))} طن/ش` : '-'));
+const avgSubTxt = (metrics.dieselTrucks > 0 && metrics.gasTrucks > 0)
+? `غاز: ${formatNumber(Math.round(metrics.avgGasLoad))} طن/ش`
+: (metrics.petrolTrucks > 0 && metrics.dieselTrucks > 0 ? `بنزين: ${formatNumber(Math.round(metrics.avgPetrolLoad))} لتر/ش` : '');
+const avgSub2Txt = metrics.avgLoadStatus === 'ok' ? '✓ ضمن النطاق المعتاد' : (metrics.avgLoadStatus === 'warn' ? '⚠️ انحراف عن المعتاد' : '-');
+// أولاً: 5 بطاقات KPI مرتبة من اليمين إلى اليسار
 const cards = [
 {
 title: 'إجمالي الحركات',
@@ -6557,6 +6851,16 @@ valColor: '#1e293b',
 accent: '#4f46e5',
 splitAccent: false,
 sub2: `متوسط يومي: ${toEnglishDigits(metrics.dailyAvg)} (${formatNumber(metrics.daysCount)} يوم)`
+},
+{
+title: 'متوسط الحمولة / شاحنة',
+value: avgMainTxt,
+sub: avgSubTxt || avgSub2Txt,
+subColor: avgSubTxt ? '#065f46' : (metrics.avgLoadStatus === 'warn' ? '#d97706' : '#059669'),
+valColor: metrics.dieselLoadWarn ? '#d97706' : '#0f766e',
+accent: '#0d9488',
+splitAccent: false,
+sub2: avgSubTxt ? avgSub2Txt : ''
 }
 ];
 cards.forEach((c, idx) => {
@@ -6580,12 +6884,12 @@ ctx.fillStyle = c.accent;
 ctx.fillRect(cx, y, cardW, 3.5);
 }
 ctx.restore();
-const rx = cx + cardW - 9;
-canvasText(ctx, c.title, rx, y + 15, { font: `600 9.5px ${fontFam}`, color: '#64748b', dir: 'rtl', maxW: cardW - 18 });
-canvasText(ctx, c.value, rx, y + 33, { font: `700 ${idx === 3 ? '11.5px' : '12.5px'} ${fontFam}`, color: c.valColor, dir: 'rtl', maxW: cardW - 16 });
-canvasText(ctx, c.sub, rx, y + (c.sub2 ? 48 : 52), { font: `600 8.3px ${fontFam}`, color: c.subColor, dir: 'rtl', maxW: cardW - 14 });
+const rx = cx + cardW - 7;
+canvasText(ctx, c.title, rx, y + 14, { font: `600 8.6px ${fontFam}`, color: '#64748b', dir: 'rtl', maxW: cardW - 14 });
+canvasText(ctx, c.value, rx, y + 32, { font: `700 ${idx >= 3 ? '10px' : '11.5px'} ${fontFam}`, color: c.valColor, dir: 'rtl', maxW: cardW - 12 });
+canvasText(ctx, c.sub, rx, y + (c.sub2 ? 47 : 52), { font: `600 8px ${fontFam}`, color: c.subColor, dir: 'rtl', maxW: cardW - 12 });
 if (c.sub2) {
-canvasText(ctx, c.sub2, rx, y + 58, { font: `600 8px ${fontFam}`, color: '#64748b', dir: 'rtl', maxW: cardW - 14 });
+canvasText(ctx, c.sub2, rx, y + 58, { font: `600 7.6px ${fontFam}`, color: c.sub2.includes('⚠️') ? '#d97706' : '#64748b', dir: 'rtl', maxW: cardW - 12 });
 }
 });
 y += cardH + 10;
@@ -6641,31 +6945,34 @@ ctx.fill();
 ctx.strokeStyle = '#cbd5e1';
 ctx.lineWidth = 0.9;
 ctx.stroke();
-canvasText(ctx, 'نشاط الشحنات الشهري (آخر 6 أشهر)', leftChX + chW - 10, y + 15, { font: `700 10.5px ${fontFam}`, color: '#1e293b', dir: 'rtl', maxW: chW - 20 });
+const monChartTitlePdf = monthlyChartMetric === 'liquid'
+? 'نشاط الشحنات الشهري — سولار/بنزين (لتر)'
+: (monthlyChartMetric === 'gas' ? 'نشاط الشحنات الشهري — الغاز (طن)' : 'نشاط الشحنات الشهري (عدد الشاحنات)');
+canvasText(ctx, monChartTitlePdf, leftChX + chW - 10, y + 15, { font: `700 10px ${fontFam}`, color: '#1e293b', dir: 'rtl', maxW: chW - 20 });
 if (metrics.monthlyBars.length === 0) {
 canvasText(ctx, 'لا توجد بيانات شهرية', leftChX + chW / 2, y + chH / 2, { align: 'center', font: `600 10px ${fontFam}`, color: '#94a3b8' });
 } else {
-const maxM = Math.max(...metrics.monthlyBars.map(m => m.total), 1);
+const preparedPdfM = metrics.monthlyBars.map(m => ({ m, ...getMonthlyBarSegments(m, monthlyChartMetric) }));
+const maxM = Math.max(...preparedPdfM.map(p => p.total), 1);
 const baseY = y + chH - 24;
 const plotH = chH - 64;
 const plotX = leftChX + 16;
 const plotW = chW - 32;
-const slotW = plotW / metrics.monthlyBars.length;
+const slotW = plotW / preparedPdfM.length;
 ctx.strokeStyle = '#94a3b8';
 ctx.lineWidth = 1;
 ctx.beginPath();
 ctx.moveTo(plotX, baseY);
 ctx.lineTo(plotX + plotW, baseY);
 ctx.stroke();
-metrics.monthlyBars.forEach((m, i) => {
+preparedPdfM.forEach(({ m, total, segs }, i) => {
 const barW = Math.min(34, slotW * 0.56);
 const bx = plotX + i * slotW + (slotW - barW) / 2;
-const totalH = Math.max(5, (m.total / maxM) * plotH);
+const totalH = total > 0 ? Math.max(5, (total / maxM) * plotH) : 3;
 let curTop = baseY;
-['diesel', 'petrol', 'gas', 'other'].forEach(k => {
-if (m[k] <= 0) return;
-const sH = (m[k] / m.total) * totalH;
-ctx.fillStyle = FUEL_COLORS[k].color;
+segs.forEach(s => {
+const sH = total > 0 ? (s.val / total) * totalH : 0;
+ctx.fillStyle = FUEL_COLORS[s.key].color;
 ctx.fillRect(bx, curTop - sH, barW, sH + 0.5);
 curTop -= sH;
 });
@@ -6677,7 +6984,7 @@ ctx.lineWidth = 1.2;
 ctx.strokeRect(bx - 1.5, baseY - totalH - 1.5, barW + 3, totalH + 3);
 ctx.restore();
 }
-canvasText(ctx, formatNumber(m.total), bx + barW / 2, baseY - totalH - 8, { align: 'center', dir: 'ltr', font: `700 9.5px ${fontFam}`, color: '#0f172a' });
+canvasText(ctx, formatCompactMetric(total, monthlyChartMetric), bx + barW / 2, baseY - totalH - 8, { align: 'center', dir: 'ltr', font: `700 9px ${fontFam}`, color: '#0f172a' });
 canvasText(ctx, m.ym.slice(2) + (m.isCurrent ? '*' : ''), bx + barW / 2, baseY + 12, { align: 'center', dir: 'ltr', font: `600 9px ${fontFam}`, color: m.isCurrent ? '#059669' : '#64748b' });
 });
 }
