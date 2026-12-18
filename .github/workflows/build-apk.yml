@@ -1,1 +1,484 @@
+name: Build Android APK
 
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'إصدار التطبيق الظاهر في أندرويد'
+        required: false
+        default: '1.18'
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Prepare Android project & icons
+        env:
+          APP_VER_NAME: ${{ inputs.version_name || '1.18' }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+        run: |
+          set -e
+          PROJ=/tmp/fuel-android
+          rm -rf "$PROJ"
+          mkdir -p "$PROJ/app/src/main/java/io/github/abedsh1977/fuel" \
+                   "$PROJ/app/src/main/res/mipmap-xxxhdpi" \
+                   "$PROJ/app/src/main/res/mipmap-xhdpi" \
+                   "$PROJ/app/src/main/res/xml"
+
+          # Copy icons directly from the repo (prefers safe-zone maskable icons)
+          if [ -f "icon-maskable-512.png" ]; then
+            cp icon-maskable-512.png "$PROJ/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+            cp icon-maskable-512.png "$PROJ/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png"
+          elif [ -f "icon-512.png" ]; then
+            cp icon-512.png "$PROJ/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+            cp icon-512.png "$PROJ/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png"
+          fi
+
+          if [ -f "icon-maskable-192.png" ]; then
+            cp icon-maskable-192.png "$PROJ/app/src/main/res/mipmap-xhdpi/ic_launcher.png"
+            cp icon-maskable-192.png "$PROJ/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png"
+          elif [ -f "icon-192.png" ]; then
+            cp icon-192.png "$PROJ/app/src/main/res/mipmap-xhdpi/ic_launcher.png"
+            cp icon-192.png "$PROJ/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png"
+          fi
+
+          # Generate release keystore (or decode repository secret if provided)
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > /tmp/fuel-release.jks
+            KS_PASS="$ANDROID_KEYSTORE_PASS"
+            KS_ALIAS="$ANDROID_KEY_ALIAS"
+            KEY_PASS="$ANDROID_KEY_PASS"
+          else
+            KS_PASS="FuelAppRelease2026!"
+            KS_ALIAS="fuelapp"
+            KEY_PASS="FuelAppRelease2026!"
+            keytool -genkeypair -v -keystore /tmp/fuel-release.jks \
+              -alias "$KS_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$KS_PASS" -keypass "$KEY_PASS" \
+              -dname "CN=Fuel App, OU=Operations, O=Fuel Management, L=Harstad, C=NO"
+          fi
+
+          cat > "$PROJ/settings.gradle" << 'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "FuelApp"
+          include(":app")
+          EOF
+
+          cat > "$PROJ/gradle.properties" << 'EOF'
+          android.useAndroidX=true
+          org.gradle.jvmargs=-Xmx2048m
+          EOF
+
+          cat > "$PROJ/build.gradle" << 'EOF'
+          plugins {
+              id 'com.android.application' version '8.4.2' apply false
+          }
+          EOF
+
+          cat > "$PROJ/app/build.gradle" << EOF
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'io.github.abedsh1977.fuel'
+              compileSdk 34
+
+              defaultConfig {
+                  applicationId 'io.github.abedsh1977.fuel'
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 18
+                  versionName '${APP_VER_NAME}'
+              }
+
+              signingConfigs {
+                  release {
+                      storeFile file('/tmp/fuel-release.jks')
+                      storePassword '${KS_PASS}'
+                      keyAlias '${KS_ALIAS}'
+                      keyPassword '${KEY_PASS}'
+                  }
+              }
+
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                      minifyEnabled false
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+
+          dependencies {
+              implementation 'androidx.core:core:1.13.1'
+          }
+          EOF
+
+          cat > "$PROJ/app/src/main/res/xml/file_paths.xml" << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <paths>
+              <cache-path name="shared_exports" path="shared_exports/" />
+          </paths>
+          EOF
+
+          cat > "$PROJ/app/src/main/AndroidManifest.xml" << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
+                  android:label="المحروقات"
+                  android:supportsRtl="true"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
+                  android:usesCleartextTraffic="false">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+                      android:windowSoftInputMode="adjustResize">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <provider
+                      android:name="androidx.core.content.FileProvider"
+                      android:authorities="${applicationId}.fileprovider"
+                      android:exported="false"
+                      android:grantUriPermissions="true">
+                      <meta-data
+                          android:name="android.support.FILE_PROVIDER_PATHS"
+                          android:resource="@xml/file_paths" />
+                  </provider>
+              </application>
+          </manifest>
+          EOF
+
+          cat > "$PROJ/app/src/main/java/io/github/abedsh1977/fuel/MainActivity.java" << 'EOF'
+          package io.github.abedsh1977.fuel;
+
+          import android.app.Activity;
+          import android.content.ClipData;
+          import android.content.ClipboardManager;
+          import android.content.ContentValues;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Environment;
+          import android.print.PrintAttributes;
+          import android.print.PrintDocumentAdapter;
+          import android.print.PrintManager;
+          import android.provider.MediaStore;
+          import android.util.Base64;
+          import android.view.ViewGroup;
+          import android.webkit.CookieManager;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.ValueCallback;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebResourceError;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.widget.FrameLayout;
+          import android.widget.Toast;
+
+          import androidx.core.content.FileProvider;
+
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.OutputStream;
+
+          public class MainActivity extends Activity {
+              private static final String APP_URL = "https://abedsh1977-arch.github.io/Fuel/";
+              private static final int FILE_CHOOSER_REQ = 1001;
+
+              private WebView webView;
+              private ValueCallback<Uri[]> filePathCallback;
+              private long lastBackPressMs = 0L;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  getWindow().setStatusBarColor(0xFF1D4ED8);
+
+                  FrameLayout root = new FrameLayout(this);
+                  root.setFitsSystemWindows(true);
+                  root.setBackgroundColor(0xFFF1F5F9);
+
+                  webView = new WebView(this);
+                  root.addView(webView, new FrameLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT,
+                          ViewGroup.LayoutParams.MATCH_PARENT
+                  ));
+                  setContentView(root);
+
+                  WebSettings settings = webView.getSettings();
+                  settings.setJavaScriptEnabled(true);
+                  settings.setDomStorageEnabled(true);
+                  settings.setDatabaseEnabled(true);
+                  settings.setAllowFileAccess(false);
+                  settings.setAllowContentAccess(true);
+                  settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+                  settings.setSupportZoom(false);
+                  settings.setBuiltInZoomControls(false);
+                  settings.setDisplayZoomControls(false);
+                  settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+
+                  CookieManager cm = CookieManager.getInstance();
+                  cm.setAcceptCookie(true);
+                  cm.setAcceptThirdPartyCookies(webView, true);
+
+                  webView.addJavascriptInterface(new AndroidFuelBridge(), "AndroidFuelBridge");
+
+                  webView.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                          Uri uri = request.getUrl();
+                          String host = uri.getHost() != null ? uri.getHost().toLowerCase() : "";
+                          String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";
+                          if (("https".equals(scheme) || "http".equals(scheme)) && (
+                                  host.equals("abedsh1977-arch.github.io") ||
+                                  host.endsWith(".firebaseapp.com") ||
+                                  host.endsWith(".firebasedatabase.app") ||
+                                  host.endsWith(".firebaseio.com") ||
+                                  host.endsWith(".googleapis.com") ||
+                                  host.endsWith(".gstatic.com")
+                          )) {
+                              return false;
+                          }
+                          try {
+                              startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                          } catch (Exception ignored) {}
+                          return true;
+                      }
+
+                      @Override
+                      public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                          if (request != null && request.isForMainFrame()) {
+                              String offlineHtml = "<!DOCTYPE html><html lang='ar' dir='rtl'><head><meta charset='UTF-8'>"
+                                      + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+                                      + "<style>body{font-family:sans-serif;background:#f1f5f9;color:#1e293b;display:flex;"
+                                      + "align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;text-align:center;}"
+                                      + ".box{background:#fff;padding:28px 22px;border-radius:16px;box-shadow:0 4px 18px rgba(15,23,42,.08);max-width:340px;width:100%;}"
+                                      + "h2{margin:0 0 8px;color:#1d4ed8;font-size:18px;}p{margin:0 0 18px;color:#475569;font-size:14px;line-height:1.6;}"
+                                      + "button{background:#1d4ed8;color:#fff;border:none;border-radius:10px;padding:12px 24px;font-size:15px;font-weight:700;width:100%;}</style>"
+                                      + "</head><body><div class='box'><h2>تعذر الاتصال بالإنترنت</h2>"
+                                      + "<p>تأكد من تفعيل البيانات أو الواي فاي ثم اضغط إعادة المحاولة لفتح تطبيق إدارة المحروقات.</p>"
+                                      + "<button onclick=\"location.href='" + APP_URL + "'\">إعادة المحاولة</button></div></body></html>";
+                              view.loadDataWithBaseURL(APP_URL, offlineHtml, "text/html", "UTF-8", null);
+                          }
+                      }
+                  });
+
+                  webView.setWebChromeClient(new WebChromeClient() {
+                      @Override
+                      public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                          if (filePathCallback != null) {
+                              filePathCallback.onReceiveValue(null);
+                          }
+                          filePathCallback = callback;
+                          try {
+                              Intent intent = params.createIntent();
+                              startActivityForResult(intent, FILE_CHOOSER_REQ);
+                              return true;
+                          } catch (Exception e) {
+                              filePathCallback = null;
+                              return false;
+                          }
+                      }
+                  });
+
+                  if (savedInstanceState != null) {
+                      webView.restoreState(savedInstanceState);
+                  } else {
+                      webView.loadUrl(APP_URL);
+                  }
+              }
+
+              @Override
+              protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+                  super.onActivityResult(requestCode, resultCode, data);
+                  if (requestCode == FILE_CHOOSER_REQ && filePathCallback != null) {
+                      Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+                      filePathCallback.onReceiveValue(results);
+                      filePathCallback = null;
+                  }
+              }
+
+              @Override
+              protected void onSaveInstanceState(Bundle outState) {
+                  super.onSaveInstanceState(outState);
+                  if (webView != null) webView.saveState(outState);
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (webView != null && webView.canGoBack()) {
+                      webView.goBack();
+                      return;
+                  }
+                  long now = System.currentTimeMillis();
+                  if (now - lastBackPressMs < 2000) {
+                      super.onBackPressed();
+                  } else {
+                      lastBackPressMs = now;
+                      Toast.makeText(this, "اضغط مرة أخرى للخروج من التطبيق", Toast.LENGTH_SHORT).show();
+                  }
+              }
+
+              private class AndroidFuelBridge {
+                  @JavascriptInterface
+                  public boolean isAndroidApp() {
+                      return true;
+                  }
+
+                  @JavascriptInterface
+                  public void copyText(final String text) {
+                      runOnUiThread(() -> {
+                          ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                          if (clipboard != null) {
+                              clipboard.setPrimaryClip(ClipData.newPlainText("FuelReport", text != null ? text : ""));
+                          }
+                      });
+                  }
+
+                  @JavascriptInterface
+                  public void printPage() {
+                      runOnUiThread(() -> {
+                          PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                          if (pm != null && webView != null) {
+                              PrintDocumentAdapter adapter = webView.createPrintDocumentAdapter("تقرير_المحروقات");
+                              pm.print("تقرير_المحروقات", adapter, new PrintAttributes.Builder().build());
+                          }
+                      });
+                  }
+
+                  @JavascriptInterface
+                  public void saveBase64File(final String base64Data, final String rawFilename, final String rawMime, final boolean openShare) {
+                      new Thread(() -> {
+                          try {
+                              byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
+                              String safeName = (rawFilename == null || rawFilename.trim().isEmpty())
+                                      ? "report.pdf"
+                                      : rawFilename.replaceAll("[\\\\/:*?\"<>|]", "_");
+                              String mime = (rawMime == null || rawMime.trim().isEmpty())
+                                      ? "application/octet-stream"
+                                      : rawMime;
+
+                              File shareDir = new File(getCacheDir(), "shared_exports");
+                              if (!shareDir.exists()) shareDir.mkdirs();
+                              File cachedFile = new File(shareDir, safeName);
+                              try (FileOutputStream fos = new FileOutputStream(cachedFile)) {
+                                  fos.write(bytes);
+                              }
+
+                              boolean savedToDownloads = false;
+                              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                  ContentValues cv = new ContentValues();
+                                  cv.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
+                                  cv.put(MediaStore.Downloads.MIME_TYPE, mime);
+                                  cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                                  Uri dlUri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                                  if (dlUri != null) {
+                                      try (OutputStream os = getContentResolver().openOutputStream(dlUri)) {
+                                          if (os != null) {
+                                              os.write(bytes);
+                                              savedToDownloads = true;
+                                          }
+                                      }
+                                  }
+                              }
+
+                              final Uri contentUri = FileProvider.getUriForFile(
+                                      MainActivity.this,
+                                      getPackageName() + ".fileprovider",
+                                      cachedFile
+                              );
+                              final boolean dlOk = savedToDownloads;
+
+                              runOnUiThread(() -> {
+                                  if (openShare || !dlOk) {
+                                      Intent shareIntent = new Intent(Intent.ACTION_SEND);
+                                      shareIntent.setType(mime);
+                                      shareIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
+                                      shareIntent.putExtra(Intent.EXTRA_SUBJECT, safeName);
+                                      shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                      startActivity(Intent.createChooser(shareIntent, openShare ? "مشاركة الملف" : "حفظ أو مشاركة الملف"));
+                                  } else {
+                                      Toast.makeText(MainActivity.this, "تم حفظ الملف في التنزيلات: " + safeName, Toast.LENGTH_LONG).show();
+                                  }
+                              });
+                          } catch (Exception e) {
+                              runOnUiThread(() -> Toast.makeText(MainActivity.this, "تعذر حفظ الملف على الجهاز", Toast.LENGTH_SHORT).show());
+                          }
+                      }).start();
+                  }
+              }
+          }
+          EOF
+
+      - name: Accept Android SDK licenses
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Build Signed Release APK
+        working-directory: /tmp/fuel-android
+        run: gradle assembleRelease --no-daemon
+
+      - name: Rename APK for easy sharing
+        env:
+          APP_VER_NAME: ${{ inputs.version_name || '1.18' }}
+        run: |
+          cp /tmp/fuel-android/app/build/outputs/apk/release/app-release.apk "FuelApp-${APP_VER_NAME}.apk"
+          ls -lh "FuelApp-${APP_VER_NAME}.apk"
+
+      - name: Upload Signed APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuel-app-android-apk
+          path: FuelApp-*.apk
+          retention-days: 90
